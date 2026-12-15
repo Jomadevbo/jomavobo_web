@@ -192,6 +192,10 @@ const data: ShelfData = {
     });
     category.sub((c) => room.setCategory(c));
     if (import.meta.env.DEV) (window as unknown as { __room: unknown }).__room = room;
+    // Room editor: only loaded with ?edit, and only usable with the admin key
+    if (new URLSearchParams(location.search).has('edit')) {
+      import('../scripts/room/editor').then((m) => m.startEditor(stage, room));
+    }
     root.querySelector('[data-close]')!.addEventListener('click', () => room.close());
     prev.addEventListener('click', () => room.turn(-1));
     next.addEventListener('click', () => room.turn(1));
@@ -204,6 +208,9 @@ const data: ShelfData = {
   }
 
   // Load Three.js only when the shelf comes close to the viewport
-  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); boot(); } }, { rootMargin: '600px 0px' });
-  io.observe(root);
+  if (new URLSearchParams(location.search).has('edit')) { root.scrollIntoView(); boot(); }
+  else {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); boot(); } }, { rootMargin: '600px 0px' });
+    io.observe(root);
+  }
 </script>

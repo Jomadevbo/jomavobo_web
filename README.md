@@ -45,3 +45,11 @@ Migrations live in `db/migrations/*.sql` and run before every build (`npm run bu
 ## Motion
 
 `src/scripts/motion.ts` holds the shared frame loop, springs, pointer tracking and visibility gating. `src/scripts/store.ts` holds the selected category, shared by the picker and the shelf and mirrored in `?shelf=`.
+
+## Shelf room editor
+
+Open the site with `?edit` and enter `ADMIN_KEY`. Objects (built-in pieces or uploaded `.glb` models) can be added, moved (W), rotated (E), scaled (R), duplicated and deleted, then saved (Ctrl S).
+
+- Positions are stored in Turso (`room_objects`, migration `002_room.sql`). Until the room is saved once, the default decoration is shown.
+- Uploaded models go to Vercel Blob. Production needs a Blob store connected to the project, which sets `BLOB_READ_WRITE_TOKEN`.
+- `src/scripts/room/objects.ts` is the single object system: built-ins and models share one spec (`src`, position, rotation, scale).

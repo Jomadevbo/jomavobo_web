@@ -11,7 +11,8 @@ import { Book, BOOK_DEPTH, type Spread, type PageTex } from './book';
 import { renderPage, renderLabel, PAGE_W, PAGE_H, type PageSpec } from './pageRenderer';
 import type { FigureKind } from './illustrations';
 import type { ShelfData, ShelfProject } from './types';
-import { surfaceMaps, HEIGHTS, windowCookie, rainbowTexture } from './textures';
+import { surfaceMaps, HEIGHTS, windowCookie, woodMaps, type SurfaceMaps } from './textures';
+import { createObject, specOf, type RoomObjectSpec } from './objects';
 
 export interface RoomState { project: ShelfProject | null; spread: number; count: number }
 
@@ -22,6 +23,9 @@ const SHELF_T = 0.03;
 const WALL_Z = -0.14;
 const SHELF_GAP = 0.52;
 const TOP_Y = 1.56;
+const FLOOR_Y = -0.82;
+const SIDE_X = -1.35;
+const SIDEBOARD_TOP = -0.3;
 
 /** Three spring channels bundled for vectors. */
 class Spring3 {
@@ -123,6 +127,67 @@ function edgeTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/**
+ * The room around the shelves: oak floor, a side wall with a tall window the sun shines
+ * through, a skirting board and a white sideboard with an oak top under the shelves.
+ */
+function buildArchitecture(scene: THREE.Scene, wallMat: THREE.Material, lacquer: SurfaceMaps) {
+  const add = (m: THREE.Mesh, cast = true) => { m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
+  const oak = woodMaps();
+  const floorMaps = (rx: number, ry: number) => {
+    const c = { map: oak.map.clone(), normalMap: oak.normal.clone(), roughnessMap: oak.roughness.clone() };
+    Object.values(c).forEach((t) => { t.repeat.set(rx, ry); t.needsUpdate = true; });
+    return c;
+  };
+  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ ...floorMaps(6, 6), roughness: 1, normalScale: new THREE.Vector2(0.3, 0.3) })), false);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0.5, FLOOR_Y, 3.8);
+
+  // Skirting along the back wall
+  const white = new THREE.MeshPhysicalMaterial({ color: '#fbfaf7', roughness: 1, roughnessMap: lacquer.roughness, normalMap: lacquer.normal, normalScale: new THREE.Vector2(0.1, 0.1), clearcoat: 0.4, clearcoatRoughness: 0.2 });
+  add(new THREE.Mesh(new THREE.BoxGeometry(6, 0.08, 0.015), white)).position.set(1.6, FLOOR_Y + 0.04, WALL_Z + 0.0075);
+
+  // Side wall with a tall window opening, built as four blocks around the hole
+  const T = 0.14, Z0 = WALL_Z, Z1 = 4.2, WZ0 = 0.6, WZ1 = 3.0, WY0 = 1.2, WY1 = 3.9, Y0 = FLOOR_Y, Y1 = 4.3;
+  const block = (z0: number, z1: number, y0: number, y1: number) => {
+    const m = add(new THREE.Mesh(new THREE.BoxGeometry(T, y1 - y0, z1 - z0), wallMat));
+    m.position.set(SIDE_X - T / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  };
+  block(Z0, WZ0, Y0, Y1);
+  block(WZ1, Z1, Y0, Y1);
+  block(WZ0, WZ1, Y0, WY0);
+  block(WZ0, WZ1, WY1, Y1);
+
+  // Window: slim white frame, two mullions and glass that lets the light through
+  const frame = (w: number, h: number, d: number, x: number, y: number, z: number) => add(new THREE.Mesh(new THREE.BoxGeometry(d, h, w), white)).position.set(x, y, z);
+  const fx = SIDE_X - T / 2, fw = 0.05;
+  frame(WZ1 - WZ0, fw, T * 0.6, fx, WY0 + fw / 2, (WZ0 + WZ1) / 2);
+  frame(WZ1 - WZ0, fw, T * 0.6, fx, WY1 - fw / 2, (WZ0 + WZ1) / 2);
+  frame(fw, WY1 - WY0, T * 0.6, fx, (WY0 + WY1) / 2, WZ0 + fw / 2);
+  frame(fw, WY1 - WY0, T * 0.6, fx, (WY0 + WY1) / 2, WZ1 - fw / 2);
+  frame(0.03, WY1 - WY0, T * 0.4, fx, (WY0 + WY1) / 2, (WZ0 + WZ1) / 2);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(WZ1 - WZ0, WY1 - WY0), new THREE.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, roughness: 0.05, ior: 1.5, thickness: 0.01, transparent: true, opacity: 0.25 }));
+  glass.rotation.y = Math.PI / 2;
+  glass.position.set(fx, (WY0 + WY1) / 2, (WZ0 + WZ1) / 2);
+  scene.add(glass);
+  // Window sill inside
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, WZ1 - WZ0 + 0.1), white)).position.set(SIDE_X + 0.04, WY0 - 0.015, (WZ0 + WZ1) / 2);
+
+  // Sideboard under the shelves: white body, two drawers, oak top, recessed plinth
+  const SB_W = 1.2, SB_D = 0.42, SB_H = SIDEBOARD_TOP - FLOOR_Y, z = WALL_Z + SB_D / 2;
+  const body = add(new THREE.Mesh(new RoundedBoxGeometry(SB_W, SB_H - 0.1, SB_D, 3, 0.006), white));
+  body.position.set(0.1, FLOOR_Y + 0.1 + (SB_H - 0.1) / 2 - 0.02, z);
+  add(new THREE.Mesh(new THREE.BoxGeometry(SB_W - 0.1, 0.08, SB_D - 0.06), new THREE.MeshStandardMaterial({ color: '#d9d4cb', roughness: 0.8 }))).position.set(0.1, FLOOR_Y + 0.04, z - 0.02);
+  const top = add(new THREE.Mesh(new RoundedBoxGeometry(SB_W + 0.02, 0.028, SB_D + 0.02, 3, 0.004), new THREE.MeshStandardMaterial({ ...floorMaps(1.2, 0.4), roughness: 1, normalScale: new THREE.Vector2(0.25, 0.25) })));
+  top.position.set(0.1, SIDEBOARD_TOP - 0.014, z);
+  // Drawer gaps and recessed grips
+  const gap = new THREE.MeshStandardMaterial({ color: '#b9b2a6', roughness: 0.9 });
+  const front = z + SB_D / 2 + 0.0008;
+  const bodyMid = FLOOR_Y + 0.08 + (SB_H - 0.1) / 2;
+  add(new THREE.Mesh(new THREE.PlaneGeometry(0.003, SB_H - 0.14), gap), false).position.set(0.1, bodyMid, front);
+  for (const x of [-0.2, 0.4]) add(new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.006), gap), false).position.set(x, SIDEBOARD_TOP - 0.07, front);
+}
+
 export function createRoom(container: HTMLElement, data: ShelfData, onState: (s: RoomState) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
@@ -152,14 +217,15 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   key.position.set(-1.3, 2.7, 4.4);
   scene.add(key, key.target);
 
-  // Sun through a window: a spotlight that projects the window (panes, mullions, color fringes)
-  // and casts crisp shadows. It follows the shelf in view so its shadow map stays dense.
+  // Sun through the window in the side wall: a spotlight with crisp shadows. The window frame and
+  // mullions are real geometry, so their shadows land exactly. The cone follows the shelf in view
+  // so the shadow map stays dense.
   const SUN_DIR = new THREE.Vector3(-1.5, 1.35, 2.2).normalize();
   const sun = new THREE.SpotLight('#fff8ee', 4.2, 0, 0.27, 0.04, 0);
   sun.map = windowCookie();
   sun.castShadow = true;
   sun.shadow.mapSize.set(hq ? 4096 : 2048, hq ? 4096 : 2048);
-  sun.shadow.camera.near = 2;
+  sun.shadow.camera.near = 0.3;
   sun.shadow.camera.far = 9;
   sun.shadow.bias = -0.00008;
   sun.shadow.normalBias = 0.004;
@@ -182,11 +248,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), wallMat);
   wall.position.set(0, 1, WALL_Z);
   wall.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), new THREE.MeshStandardMaterial({ color: '#f3f1ed', roughness: 0.9 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, -0.62, 2);
-  floor.receiveShadow = true;
-  scene.add(wall, floor);
+  scene.add(wall);
+  buildArchitecture(scene, wallMat, lacquer);
   // Panel seams on the wall, the only trim in the room
   const seamMat = new THREE.MeshBasicMaterial({ color: '#e2ddd4' });
   for (const x of [-0.9, 0.9]) {
@@ -201,7 +264,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   const paperMat = new THREE.MeshStandardMaterial({ color: '#fbf8f2', roughness: 1, roughnessMap: paperSurf.roughness, normalMap: paperSurf.normal, normalScale: new THREE.Vector2(0.25, 0.25) });
   const edgeTex = edgeTexture();
   const books: Book[] = [];
-  const rainbow = rainbowTexture();
+  const decoSpots: THREE.Vector3[] = [];
 
   data.categories.forEach((cat, i) => {
     const y = shelfY[i];
@@ -228,50 +291,23 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       books.push(b);
     }
 
-    // Placeholder objects, replaced by your own models later
-    const decoY = y + SHELF_T / 2;
-    const deco = new THREE.Group();
-    if (i % 2 === 0) {
-      const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.05, 0.11, 2, 0.004), shelfMat);
-      plinth.position.y = 0.025;
-      // Glass prism: real transmission with dispersion splits the light into colors
-      const tri = new THREE.Shape([new THREE.Vector2(-0.055, 0), new THREE.Vector2(0.055, 0), new THREE.Vector2(0, 0.095)]);
-      const prismGeo = new THREE.ExtrudeGeometry(tri, { depth: 0.085, bevelEnabled: true, bevelThickness: 0.0025, bevelSize: 0.0025, bevelSegments: 3 });
-      prismGeo.translate(0, 0.0025, -0.0425);
-      const prism = new THREE.Mesh(prismGeo, new THREE.MeshPhysicalMaterial({
-        color: '#ffffff', transmission: 1, thickness: 0.09, ior: 1.6, dispersion: 8, roughness: 0.01, metalness: 0, envMapIntensity: 1.6,
-        specularIntensity: 1, attenuationColor: new THREE.Color('#d8e8f6'), attenuationDistance: 0.25, clearcoat: 1, clearcoatRoughness: 0
-      }));
-      prism.position.y = 0.05;
-      prism.rotation.y = 0.25 + i * 0.3;
-      prism.castShadow = false;
-      // The rainbow it throws: on the wall behind and on the shelf beside it
-      const rbMat = new THREE.MeshBasicMaterial({ map: rainbow, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-      const wallBow = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.075), rbMat);
-      wallBow.position.set(0.17, 0.12, -SHELF_D / 2 + 0.002);
-      wallBow.rotation.z = -0.42;
-      const shelfBow = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.05), rbMat.clone());
-      shelfBow.material.opacity = 0.4;
-      shelfBow.rotation.set(-Math.PI / 2, 0, -0.6);
-      shelfBow.position.set(0.14, 0.0015, 0.0);
-      deco.add(plinth, prism, wallBow, shelfBow);
-    } else {
-      const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.032, 0.17, 48), new THREE.MeshPhysicalMaterial({ color: '#e9e3d8', roughness: 0.5, clearcoat: 0.3 }));
-      vase.position.y = 0.085;
-      deco.add(vase);
-    }
-    deco.position.set(x + 0.2, decoY, WALL_Z + SHELF_D / 2);
-    deco.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.Material & { transmission?: number } | undefined;
-      if (!m || m.type === 'MeshBasicMaterial') return;
-      o.receiveShadow = true;
-      // Glass lets light through: no hard shadow from the prism
-      o.castShadow = !(m.transmission && m.transmission > 0);
-    });
-    scene.add(deco);
+    decoSpots.push(new THREE.Vector3(x + 0.2, y + SHELF_T / 2, WALL_Z + SHELF_D / 2));
   });
 
   const hitList = books.flatMap((b) => b.hitMeshes);
+
+  // Placed objects: one system for built-in decoration and uploaded models
+  const objects = new THREE.Group();
+  scene.add(objects);
+  const addObject = (spec: RoomObjectSpec) => { const o = createObject(spec); objects.add(o); return o; };
+  const defaults = (): RoomObjectSpec[] => [
+    ...decoSpots.map((p, i) => ({ id: `default-${i}`, src: i % 2 === 0 ? 'builtin:prism' : 'builtin:vase', name: i % 2 === 0 ? 'Prism' : 'Vase', position: p.toArray() as [number, number, number], rotation: [0, 0.25 + i * 0.3, 0] as [number, number, number], scale: 1 })),
+    { id: 'default-sideboard', src: 'builtin:sphere', name: 'Sphere', position: [0.38, SIDEBOARD_TOP, WALL_Z + 0.21], rotation: [0, 0, 0], scale: 1.3 }
+  ];
+  fetch('/api/room/scene')
+    .then((r) => (r.ok ? r.json() : { saved: false, objects: [] }))
+    .catch(() => ({ saved: false, objects: [] }))
+    .then((s: { saved: boolean; objects: RoomObjectSpec[] }) => { (s.saved ? s.objects : defaults()).forEach(addObject); });
 
   // Camera rig
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
@@ -283,6 +319,9 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   let open: Book | null = null;
   let hovered: Book | null = null;
   let panX = 0;
+  // Look around: yaw and pitch offsets from dragging
+  let yaw = 0, pitch = 0;
+  let editing = false;
   const pointerN = new THREE.Vector2(0, 0);
   const still = reducedMotion();
 
@@ -329,7 +368,9 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     panX = THREE.MathUtils.clamp(panX, -maxPan, maxPan);
     const px = still ? 0 : pointerN.x * 0.06, py = still ? 0 : pointerN.y * 0.04;
     outLook.set(panX, y, 0);
-    outPos.set(panX + px, y + 0.26 + py, dist + 0.1);
+    // Orbit the camera around the shelf by the drag offsets
+    const r = dist + 0.1;
+    outPos.set(panX + px + Math.sin(yaw) * r, y + 0.26 + py + Math.sin(pitch) * r, Math.cos(yaw) * Math.cos(pitch) * r);
   }
 
   function emit() {
@@ -366,18 +407,26 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   // Input
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  let down: { x: number; y: number; pan: number } | null = null;
+  let down: { x: number; y: number; pan: number; yaw: number; pitch: number } | null = null;
   function setNdc(e: PointerEvent) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     pointerN.set(ndc.x, ndc.y);
   }
   canvas.addEventListener('pointermove', (e) => {
+    if (editing) return;
     setNdc(e);
     if (down && !open) {
       const r = canvas.getBoundingClientRect();
-      const dx = e.clientX - down.x;
-      if (Math.abs(dx) > 6) panX = down.pan - (dx / r.width) * shelfFitWidth();
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (Math.hypot(dx, dy) > 6) {
+        // Phones pan along the shelf, larger screens look around the room
+        if (camera.aspect < 0.8) panX = down.pan - (dx / r.width) * shelfFitWidth();
+        else {
+          yaw = THREE.MathUtils.clamp(down.yaw - (dx / r.width) * 1.2, -0.55, 0.4);
+          pitch = THREE.MathUtils.clamp(down.pitch + (dy / r.height) * 0.6, -0.15, 0.3);
+        }
+      }
     }
     if (open) {
       ray.setFromCamera(ndc, camera);
@@ -396,8 +445,9 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     canvas.style.cursor = b ? 'pointer' : 'default';
   });
   canvas.addEventListener('pointerleave', () => { if (hovered) hovered.hoverTarget = 0; hovered = null; pointerN.set(0, 0); down = null; });
-  canvas.addEventListener('pointerdown', (e) => { setNdc(e); down = { x: e.clientX, y: e.clientY, pan: panX }; });
+  canvas.addEventListener('pointerdown', (e) => { if (editing) return; setNdc(e); down = { x: e.clientX, y: e.clientY, pan: panX, yaw, pitch }; });
   canvas.addEventListener('pointerup', (e) => {
+    if (editing) return;
     const moved = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0;
     down = null;
     if (moved > 6) return;
@@ -423,19 +473,23 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     if (b) openBook(b);
   });
 
+  let onEditTick: (() => void) | null = null;
   const timer = new THREE.Timer();
   const tmpPos = new THREE.Vector3(), tmpLook = new THREE.Vector3();
   tickWhileVisible(container, () => {
     timer.update();
     const dt = Math.min(0.1, timer.getDelta());
-    targets(camPos, camLook);
     const steps = Math.min(4, Math.max(1, Math.round(dt * 60)));
-    for (let i = 0; i < steps; i++) { posSpring.step(camPos, tmpPos); lookSpring.step(camLook, tmpLook); }
-    camera.position.copy(tmpPos);
-    camera.lookAt(tmpLook);
+    if (editing) {
+      onEditTick?.();
+    } else {
+      targets(camPos, camLook);
+      for (let i = 0; i < steps; i++) { posSpring.step(camPos, tmpPos); lookSpring.step(camLook, tmpLook); }
+      camera.position.copy(tmpPos);
+      camera.lookAt(tmpLook);
+    }
     for (const b of books) b.update(dt);
-    // While reading, the window slides so the open book sits inside one pane
-    const aimTarget = open ? new THREE.Vector3(open.presentPos.x - BOOK_DEPTH / 2 + 0.55, open.presentPos.y + 0.6, -0.05) : new THREE.Vector3(panX * 0.5 + 0.26, shelfY[active] + 0.3, -0.05);
+    const aimTarget = new THREE.Vector3(0.2, (editing ? camLook.y : shelfY[active]) + 0.1, -0.05);
     for (let i = 0; i < steps; i++) sunAim.step(aimTarget, sun.target.position);
     sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 5);
     sun.target.updateMatrixWorld();
@@ -446,7 +500,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   targets(camPos, camLook);
   posSpring.set(camPos);
   lookSpring.set(camLook);
-  sun.target.position.set(0.26, shelfY[0] + 0.3, -0.05);
+  sun.target.position.set(0.2, shelfY[0] + 0.1, -0.05);
   sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 5);
 
   return {
@@ -456,6 +510,21 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       closeBook();
       active = i;
       panX = 0;
+      yaw = 0;
+      pitch = 0;
+    },
+    /** Hooks for the room editor */
+    editor: {
+      scene, camera, canvas, objects,
+      look: () => tmpLook.clone(),
+      addObject,
+      specs: () => objects.children.map(specOf),
+      setEditing(on: boolean, tick: (() => void) | null) {
+        editing = on;
+        onEditTick = tick;
+        if (on) { closeBook(); if (hovered) hovered.hoverTarget = 0; hovered = null; }
+        else { posSpring.set(camera.position); lookSpring.set(tmpLook); }
+      }
     },
     openProject(id: string) { const b = books.find((x) => x.project.id === id); if (b) openBook(b); },
     close: closeBook,

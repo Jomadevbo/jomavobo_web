@@ -94,33 +94,17 @@ export function surfaceMaps(fn: HeightFn, size: number, strength: number, rough:
 }
 
 /**
- * Light cookie for the window: panes with mullions, chromatic fringes where light
- * passes the glass edges, and a rainbow streak from a bevelled pane.
+ * Light cookie for the sun: plain light with a soft rim, so the cone never shows a hard edge.
+ * The window shape itself comes from real geometry casting shadows.
  */
-export function windowCookie(size = 1024): THREE.CanvasTexture {
+export function windowCookie(size = 512): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size, size);
-
-  const cols = 2, rows = 2, frame = size * 0.04, mull = size * 0.016;
-  const pw = (size - frame * 2 - mull * (cols - 1)) / cols;
-  const ph = (size - frame * 2 - mull * (rows - 1)) / rows;
-  const panes = (shift: number, color: string) => {
-    ctx.fillStyle = color;
-    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
-      ctx.fillRect(frame + q * (pw + mull) + shift, frame + r * (ph + mull) + shift * 0.4, pw, ph);
-    }
-  };
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.filter = 'blur(1.2px)';
-  // Three slightly shifted passes split white light into colored edges
-  panes(-size * 0.0022, 'rgb(255, 40, 20)');
-  panes(0, 'rgb(20, 255, 40)');
-  panes(size * 0.0022, 'rgb(30, 60, 255)');
-
+  ctx.filter = `blur(${size * 0.04}px)`;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(size * 0.08, size * 0.08, size * 0.84, size * 0.84);
   ctx.filter = 'none';
-  ctx.globalCompositeOperation = 'source-over';
-
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -146,4 +130,27 @@ export function rainbowTexture(size = 512): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** Light oak: color map plus normal and roughness from the same grain, for floor and sideboard top. */
+export function woodMaps(size = 512) {
+  const n1 = valueNoise(8), n2 = valueNoise(48);
+  const grain = (u: number, v: number) => {
+    const w = Math.sin((u * 26 + n1(u, v) * 3.2) * Math.PI * 2) * 0.5 + 0.5;
+    return w * 0.75 + n2(u * 0.3, v) * 0.25;
+  };
+  const surf = surfaceMaps(grain, size, 2.2, [0.42, 0.62]);
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const g = grain(x / size, y / size), i = (y * size + x) * 4;
+    img.data[i] = 222 - g * 26; img.data[i + 1] = 204 - g * 28; img.data[i + 2] = 176 - g * 30; img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  return { map, normal: surf.normal, roughness: surf.roughness };
 }
