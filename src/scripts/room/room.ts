@@ -6,6 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { StylePass, LOOKS, type LookName } from './stylePass';
 import { Spring1, tickWhileVisible, reducedMotion } from '../motion';
 import { Book, BOOK_DEPTH, type Spread, type PageTex } from './book';
 import { renderPage, renderLabel, PAGE_W, PAGE_H, type PageSpec } from './pageRenderer';
@@ -334,6 +335,12 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     composer.addPass(ao);
   } else composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new OutputPass());
+  // Stylised look after tone mapping, so it works on display colours; SMAA then smooths the ink
+  const params = new URLSearchParams(location.search);
+  const stored = (() => { try { return localStorage.getItem('room-look'); } catch { return null; } })();
+  const startLook = (params.get('look') ?? stored ?? 'ink') as LookName;
+  const style = new StylePass(scene, camera, startLook in LOOKS ? startLook : 'ink');
+  composer.addPass(style);
   if (hq) composer.addPass(new SMAAPass());
 
   function resize() {
@@ -489,6 +496,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       camera.lookAt(tmpLook);
     }
     for (const b of books) b.update(dt);
+    style.calmTarget = open || editing ? 1 : 0;
+    style.update(dt);
     const aimTarget = new THREE.Vector3(0.2, (editing ? camLook.y : shelfY[active]) + 0.1, -0.05);
     for (let i = 0; i < steps; i++) sunAim.step(aimTarget, sun.target.position);
     sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 5);
@@ -526,6 +535,12 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
         else { posSpring.set(camera.position); lookSpring.set(tmpLook); }
       }
     },
+    setLook(name: LookName) {
+      if (!(name in LOOKS)) return;
+      style.setLook(name);
+      try { localStorage.setItem('room-look', name); } catch { /* private mode */ }
+    },
+    get look() { return style.name; },
     openProject(id: string) { const b = books.find((x) => x.project.id === id); if (b) openBook(b); },
     close: closeBook,
     turn,
