@@ -173,8 +173,12 @@ export async function startEditor(stage: HTMLElement, room: RoomHandle) {
     if (!/\.(glb|gltf)$/i.test(f.name)) { status.textContent = 'Only .glb or .gltf files.'; return; }
     status.textContent = `Uploading ${f.name}...`;
     try {
-      const { upload } = await import('@vercel/blob/client');
-      const blob = await upload(`room/${f.name}`, f, { access: 'public', handleUploadUrl: '/api/room/upload', clientPayload: key!, multipart: f.size > 8 * 1024 * 1024 });
+      // The server says which flow its Blob store supports: token based or presigned (OIDC)
+      const info = await fetch('/api/room/upload').then((r) => r.json()).catch(() => ({ mode: null }));
+      if (!info.mode) throw new Error('Blob storage is not connected');
+      const client = await import('@vercel/blob/client');
+      const send = info.mode === 'presigned' ? client.uploadPresigned : client.upload;
+      const blob = await send(`room/${f.name}`, f, { access: 'public', handleUploadUrl: '/api/room/upload', clientPayload: key!, multipart: f.size > 8 * 1024 * 1024 });
       const scale = await fitScale(blob.url);
       addSpec({ src: blob.url, name: f.name.replace(/\.(glb|gltf)$/i, ''), scale });
     } catch (err) {
