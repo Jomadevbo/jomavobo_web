@@ -1,0 +1,123 @@
+---
+import { byCategory, CATEGORIES, CATEGORY_INFO } from '../lib/projects';
+const groups = await byCategory();
+// Back to front: the first category sits in front
+const stackOrder = [...CATEGORIES].reverse();
+---
+<section class="picker" id="projects" data-picker>
+  <div class="ruler" aria-hidden="true"></div>
+  <div class="arc" aria-hidden="true"></div>
+  <div class="mono label"><span>03 / Projects</span><span>{CATEGORIES.length} layers</span></div>
+
+  <div class="split">
+    <div class="copy">
+      <h2>Pick a layer.</h2>
+      {CATEGORIES.map((c, i) => (
+        <div class="panel" data-panel={c} hidden>
+          <div class="mono kicker"><span class="dot"></span>0{i + 1} / {CATEGORY_INFO[c].name}</div>
+          <p>{CATEGORY_INFO[c].desc}</p>
+          <ul class="chips">{groups[c].map((p) => <li class="mono">{p.data.title}</li>)}</ul>
+          <a class="btn btn-ink" href="#shelf">Open the {CATEGORY_INFO[c].name} shelf
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+        </div>
+      ))}
+    </div>
+
+    <div class="stack" role="tablist" aria-label="Project categories">
+      <div class="blob b1" aria-hidden="true" data-blob="18"></div>
+      <div class="blob b2" aria-hidden="true" data-blob="26"></div>
+      {stackOrder.map((c, k) => (
+        <button type="button" role="tab" class="sheet" data-sheet={c} data-depth={(k + 1) * 8}
+          style={`--k:${k};left:${4 + k * 13}%;top:${4 + k * 8}%;--fx:${-k * 52}px;--fy:${-k * 32}px;--d:${(0.2 + k * 0.12).toFixed(2)}s`}>
+          <span class="mono head"><span>0{CATEGORIES.indexOf(c) + 1} {CATEGORY_INFO[c].name}</span><span>{groups[c].length}</span></span>
+          <span class="body">
+            <span class="name">{CATEGORY_INFO[c].name}</span>
+            <span class="line"></span>
+            <span class="mono foot"><span>{CATEGORY_INFO[c].meta}</span><span>Shelf 0{CATEGORIES.indexOf(c) + 1}</span></span>
+          </span>
+        </button>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .picker { position: relative; overflow: hidden; border-top: 1px solid var(--line); padding: 110px var(--pad) 130px;
+    background: linear-gradient(180deg, #efe8dc, var(--cream) 40%, #f6f2ea); }
+  .ruler { position: absolute; left: 0; right: 0; top: 0; height: 18px; border-bottom: 1px solid rgba(150, 138, 118, 0.3);
+    background: repeating-linear-gradient(90deg, rgba(150, 138, 118, 0.5) 0 1px, transparent 1px 10px) bottom / 100% 5px no-repeat,
+      repeating-linear-gradient(90deg, rgba(150, 138, 118, 0.7) 0 1px, transparent 1px 100px) bottom / 100% 10px no-repeat; }
+  .arc { position: absolute; right: -14vw; top: 6%; width: min(60vw, 760px); aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(150, 138, 118, 0.3); }
+  .label { position: relative; display: flex; justify-content: space-between; margin-bottom: 48px; }
+  .split { position: relative; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 56px; align-items: center; max-width: 1360px; }
+  .copy { display: flex; flex-direction: column; gap: 22px; min-height: 360px; }
+  h2 { margin: 0; font-size: clamp(36px, 4.2vw, 60px); line-height: 1; letter-spacing: -0.04em; font-weight: 500; }
+  .panel { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; animation: swap 0.8s var(--ease) both; }
+  .panel[hidden] { display: none; }
+  @keyframes swap { from { opacity: 0; translate: 0 12px; } }
+  .kicker { display: flex; align-items: center; gap: 12px; color: var(--accent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .panel p { margin: 0; font-size: 19px; line-height: 1.55; color: var(--ink-soft); max-width: 38ch; }
+  .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips li { padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(150, 138, 118, 0.4); color: var(--ink-soft); text-transform: none; font-size: 13px; }
+
+  .stack { position: relative; height: clamp(380px, 40vw, 540px); }
+  .blob { position: absolute; will-change: transform; }
+  .b1 { left: 34%; top: 6%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e9b394, #c9774e 55%, #8e4a2b); opacity: 0.7; }
+  .b2 { left: 10%; top: 60%; width: 52%; height: 15%; border-radius: 4px; background: #9db0a0; opacity: 0.75; }
+  .sheet { position: absolute; width: 50%; height: 62%; z-index: calc(var(--k) + 1); border-radius: 16px; padding: 18px 20px; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: var(--ink);
+    background: linear-gradient(150deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.18));
+    backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: inset 0 1px 0 #fff, 0 40px 60px -36px rgba(70, 50, 20, 0.4);
+    opacity: 0; translate: var(--fx) var(--fy);
+    transition: translate 0.9s var(--ease), opacity 1.2s var(--ease), box-shadow 0.5s, background 0.4s; transition-delay: var(--d); will-change: transform; }
+  .is-in .sheet { opacity: 1; translate: 0 0; }
+  .is-ready .sheet { transition-delay: 0s; }
+  .sheet[aria-selected='true'] { z-index: 10; translate: -18px -26px; background: linear-gradient(150deg, rgba(251, 248, 242, 0.95), rgba(251, 248, 242, 0.8));
+    box-shadow: inset 0 1px 0 #fff, 0 60px 80px -40px rgba(70, 50, 20, 0.55); }
+  .sheet:hover { box-shadow: inset 0 1px 0 #fff, 0 50px 70px -36px rgba(70, 50, 20, 0.5); }
+  .head, .foot { display: flex; justify-content: space-between; width: 100%; font-size: 11px; color: var(--muted); }
+  .sheet[aria-selected='true'] .head { color: var(--accent); }
+  .body { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .name { font-size: clamp(26px, 3vw, 44px); font-weight: 500; letter-spacing: -0.04em; }
+  .line { height: 1px; background: rgba(150, 138, 118, 0.4); }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } .copy { min-height: 0; } }
+</style>
+
+<script>
+  import { Spring2, tickWhileVisible, trackPointer, whenVisible, reducedMotion } from '../scripts/motion';
+  import { category, type CategoryId } from '../scripts/store';
+
+  const root = document.querySelector<HTMLElement>('[data-picker]')!;
+  const sheets = [...root.querySelectorAll<HTMLButtonElement>('[data-sheet]')];
+  const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
+  const blobs = [...root.querySelectorAll<HTMLElement>('[data-blob]')];
+  const pointer = trackPointer(root.querySelector('.stack')!);
+  const s = new Spring2(0, 0, 0.025, 0.88);
+  const still = reducedMotion();
+
+  sheets.forEach((b) => b.addEventListener('click', () => category.set(b.dataset.sheet as CategoryId)));
+  category.sub((c) => {
+    sheets.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sheet === c)));
+    panels.forEach((p) => { p.hidden = p.dataset.panel !== c; });
+  });
+
+  whenVisible(root, () => {
+    root.classList.add('is-in');
+    setTimeout(() => root.classList.add('is-ready'), 1800);
+  });
+  tickWhileVisible(root, (t) => {
+    if (!still) s.step(pointer.inside ? pointer.nx : 0, pointer.inside ? pointer.ny : 0);
+    sheets.forEach((b, k) => {
+      const d = Number(b.dataset.depth);
+      const bob = still ? 0 : Math.sin(t * 0.5 + k * 0.7) * (1.5 + k);
+      b.style.transform = `translate(${(s.x * d).toFixed(1)}px, ${(s.y * d + bob).toFixed(1)}px)`;
+    });
+    blobs.forEach((b) => {
+      const z = Number(b.dataset.blob);
+      b.style.transform = `translate(${(-s.x * z).toFixed(1)}px, ${(-s.y * z * 0.7).toFixed(1)}px)`;
+    });
+  });
+</script>

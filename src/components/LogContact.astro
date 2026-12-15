@@ -1,0 +1,89 @@
+---
+import { getCollection } from 'astro:content';
+import Trim from './Trim.astro';
+import { allProjects } from '../lib/projects';
+const posts = (await getCollection('log')).sort((a, b) => b.data.date.getTime() - a.data.date.getTime()).slice(0, 8);
+const projects = await allProjects();
+const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+---
+<section class="lc" data-lc>
+  <Trim />
+  <div class="mono label"><span>05 / Devlog and contact</span><a href="/rss.xml">RSS</a></div>
+  <div class="grid">
+    <div id="log">
+      <h2>Devlog</h2>
+      <ol class="log">
+        {posts.map((p) => (
+          <li id={`log-${p.id}`}>
+            <span class="mono">{fmt(p.data.date)}</span>
+            <div><strong>{p.data.title}</strong><p>{p.body}</p></div>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <form id="contact" class="glass form" data-form novalidate>
+      <h2>Found a bug or have an idea?</h2>
+      <div class="kinds" role="radiogroup" aria-label="Type">
+        <label><input type="radio" name="kind" value="bug" checked /> <span>Bug</span></label>
+        <label><input type="radio" name="kind" value="idea" /> <span>Idea</span></label>
+        <label><input type="radio" name="kind" value="message" /> <span>Message</span></label>
+      </div>
+      <label class="field"><span class="mono">Project</span>
+        <select name="project"><option value="">General</option>{projects.map((p) => <option value={p.id}>{p.data.title}</option>)}</select>
+      </label>
+      <label class="field"><span class="mono">Message</span><textarea name="message" rows="5" required minlength="3" maxlength="5000"></textarea></label>
+      <label class="field"><span class="mono">Contact (optional)</span><input name="contact" type="text" maxlength="200" autocomplete="email" /></label>
+      <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+      <div class="send">
+        <button class="btn btn-ink" type="submit">Send</button>
+        <span class="mono status" role="status" data-status></span>
+      </div>
+    </form>
+  </div>
+  <footer class="mono foot"><span>jomavobo, Osnabrück</span><span>{new Date().getFullYear()}</span></footer>
+</section>
+
+<style>
+  .lc { position: relative; border-top: 1px solid var(--line); padding: 110px var(--pad) 60px; background: radial-gradient(90% 70% at 80% 20%, var(--cream-hi), var(--cream) 60%); }
+  .label { display: flex; justify-content: space-between; margin-bottom: 48px; }
+  .label a { text-decoration: none; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; max-width: 1360px; }
+  h2 { margin: 0 0 24px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 500; }
+  .log { list-style: none; margin: 0; padding: 0; }
+  .log li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); scroll-margin-top: 40px; }
+  .log strong { font-weight: 500; font-size: 17px; }
+  .log p { margin: 4px 0 0; color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
+  .form { border-radius: 22px; padding: clamp(24px, 4vw, 40px); display: flex; flex-direction: column; gap: 16px; }
+  .form h2 { margin-bottom: 4px; }
+  .kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+  .kinds label { position: relative; }
+  .kinds input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .kinds span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(26, 24, 20, 0.2); transition: background 0.2s, color 0.2s; }
+  .kinds input:checked + span { background: var(--ink); color: #f6f1e8; border-color: var(--ink); }
+  .kinds input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field select, .field textarea, .field input { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(26, 24, 20, 0.18); background: rgba(255, 255, 255, 0.7); color: var(--ink); resize: vertical; }
+  .hp { position: absolute; left: -9999px; }
+  .send { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .status { text-transform: none; }
+  .foot { display: flex; justify-content: space-between; margin-top: 90px; padding-top: 24px; border-top: 1px solid var(--line); }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .log li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+</style>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-form]')!;
+  const status = form.querySelector<HTMLElement>('[data-status]')!;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    if (String(data.message ?? '').trim().length < 3) { status.textContent = 'Write a few more words.'; return; }
+    status.textContent = 'Sending...';
+    try {
+      const res = await fetch('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) { form.reset(); status.textContent = 'Thanks, it arrived.'; }
+      else status.textContent = body.error ?? 'Something went wrong.';
+    } catch { status.textContent = 'No connection, try again.'; }
+  });
+</script>

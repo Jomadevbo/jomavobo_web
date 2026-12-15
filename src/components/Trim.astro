@@ -1,0 +1,18 @@
+---
+/** Hairline frame with corner marks. Used by every section that needs the drafted look. */
+interface Props { inset?: number }
+const { inset = 20 } = Astro.props;
+---
+<div class="trim" aria-hidden="true" style={`--i:${inset}px`}>
+  <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+</div>
+
+<style>
+  .trim { position: absolute; inset: var(--i); border: 1px solid rgba(160, 148, 128, 0.35); pointer-events: none; z-index: 1; }
+  .c { position: absolute; width: 14px; height: 14px; border: 0 solid var(--trim); }
+  .tl { left: -7px; top: -7px; border-width: 1px 0 0 1px; }
+  .tr { right: -7px; top: -7px; border-width: 1px 1px 0 0; }
+  .bl { left: -7px; bottom: -7px; border-width: 0 0 1px 1px; }
+  .br { right: -7px; bottom: -7px; border-width: 0 1px 1px 0; }
+  @media (max-width: 640px) { .trim { inset: 10px; } }
+</style>

@@ -1,0 +1,89 @@
+---
+import { byCategory } from '../lib/projects';
+const g = await byCategory();
+const sphere = (a: string, b: string, c: string) => `radial-gradient(circle at 32% 28%, ${a} 0%, ${b} 45%, ${c} 100%)`;
+const orbs = [
+  { x: '8%', y: '16%', s: 'min(26vw, 360px)', z: 40, bg: sphere('#EBC2A6', '#C9774E', '#8E4A2B') },
+  { x: '70%', y: '8%', s: 'min(18vw, 250px)', z: 24, bg: sphere('#D5E0D6', '#9DB0A0', '#5F7566') },
+  { x: '72%', y: '60%', s: 'min(28vw, 390px)', z: 52, bg: sphere('#CBD5E8', '#5E78A8', '#33476F') },
+  { x: '24%', y: '70%', s: 'min(11vw, 150px)', z: 14, bg: sphere('#F1E2C8', '#D9B98F', '#A58556') }
+];
+const stats = [
+  { n: g.tools.length, label: 'Browser tools' },
+  { n: g.games.length, label: 'Games' },
+  { n: g.mods.length, label: 'Minecraft mods' }
+];
+---
+<section class="about" data-about>
+  <div class="mono label"><span>02 / About</span><span>Layered, not flat</span></div>
+  {orbs.map((o, i) => (
+    <div class="orb" data-z={o.z} aria-hidden="true" style={`left:${o.x};top:${o.y};width:${o.s}`}>
+      <div class="ball rise" style={`--d:${(0.1 + i * 0.15).toFixed(2)}s;background:${o.bg}`}></div>
+      <div class="ring r1"></div>
+      <div class="ring r2"></div>
+    </div>
+  ))}
+  <div class="stage">
+    <article class="glass slab rise" style="--d:.3s" data-slab>
+      <div class="sheen" aria-hidden="true" data-sheen></div>
+      <div class="content">
+        <div class="mono meta"><span>Osnabrück, DE</span><span>Tools, games, mods</span></div>
+        <h2>Software, built<br />with precision.</h2>
+        <p>From physics engines to the pixels on top. Tools open in place, games and mods come with their full history.</p>
+        <div class="rule"></div>
+        <dl class="stats">
+          {stats.map((s) => (<div><dt class="mono">{s.label}</dt><dd>{s.n}</dd></div>))}
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
+<style>
+  .about { position: relative; min-height: 860px; overflow: hidden; border-top: 1px solid var(--line); display: grid; place-items: center; padding: 120px 20px 100px;
+    background: radial-gradient(120% 90% at 50% 0%, var(--cream-hi), var(--cream) 55%, var(--cream-lo)); }
+  .label { position: absolute; left: var(--pad); right: var(--pad); top: 36px; display: flex; justify-content: space-between; }
+  .orb { position: absolute; aspect-ratio: 1; will-change: transform; }
+  .ball { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset -18px -26px 50px rgba(40, 20, 0, 0.18), 0 40px 60px -30px rgba(70, 50, 20, 0.3); scale: 0.7; translate: none; transition-property: opacity, scale; }
+  .is-in .ball { scale: 1; }
+  .ring { position: absolute; border-radius: 50%; }
+  .r1 { inset: -14%; border: 1px solid rgba(150, 138, 118, 0.35); }
+  .r2 { inset: -28%; border: 1px dashed rgba(150, 138, 118, 0.25); }
+  .stage { perspective: 1400px; width: min(820px, 100%); position: relative; z-index: 2; }
+  .slab { position: relative; border-radius: 28px; padding: clamp(28px, 5.5vw, 68px); overflow: hidden; will-change: transform; }
+  .sheen { position: absolute; inset: 0; pointer-events: none; }
+  .content { position: relative; display: flex; flex-direction: column; gap: 24px; }
+  .meta { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+  h2 { margin: 0; font-size: clamp(40px, 6vw, 84px); line-height: 0.96; letter-spacing: -0.05em; font-weight: 500; }
+  p { margin: 0; font-size: 18px; line-height: 1.55; color: var(--ink-soft); max-width: 40ch; }
+  .rule { height: 1px; background: linear-gradient(90deg, rgba(143, 132, 115, 0.5), rgba(143, 132, 115, 0)); }
+  .stats { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .stats div { display: flex; flex-direction: column-reverse; gap: 2px; }
+  .stats dd { margin: 0; font-size: 34px; font-weight: 500; letter-spacing: -0.03em; }
+  .stats dt { font-size: 11px; color: var(--muted); }
+  @media (max-width: 640px) { .about { min-height: 0; padding: 110px 16px 80px; } .orb { opacity: 0.6; } }
+</style>
+
+<script>
+  import { Spring2, tickWhileVisible, trackPointer, whenVisible, reducedMotion } from '../scripts/motion';
+
+  const root = document.querySelector<HTMLElement>('[data-about]')!;
+  const slab = root.querySelector<HTMLElement>('[data-slab]')!;
+  const sheen = root.querySelector<HTMLElement>('[data-sheen]')!;
+  const orbs = [...root.querySelectorAll<HTMLElement>('.orb')];
+  const pointer = trackPointer(root);
+  const s = new Spring2(0, 0, 0.02, 0.9);
+  const still = reducedMotion();
+
+  whenVisible(root, () => root.classList.add('is-in'));
+  tickWhileVisible(root, (t) => {
+    if (!still) s.step(pointer.inside ? pointer.nx : Math.sin(t * 0.3) * 0.35, pointer.inside ? pointer.ny : Math.cos(t * 0.24) * 0.25);
+    slab.style.transform = `rotateX(${(-s.y * 3.5).toFixed(2)}deg) rotateY(${(s.x * 4.5).toFixed(2)}deg)`;
+    sheen.style.background = `radial-gradient(700px circle at ${(50 + s.x * 40).toFixed(1)}% ${(35 + s.y * 40).toFixed(1)}%, rgba(255,255,255,.38), rgba(255,255,255,0) 55%)`;
+    orbs.forEach((o, i) => {
+      const z = Number(o.dataset.z);
+      const bob = still ? 0 : Math.sin(t * 0.35 + i) * 6;
+      o.style.transform = `translate(${(-s.x * z).toFixed(1)}px, ${(-s.y * z + bob).toFixed(1)}px)`;
+    });
+  });
+</script>
