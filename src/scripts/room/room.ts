@@ -203,7 +203,17 @@ function buildArchitecture(scene: THREE.Scene, wallMat: THREE.Material, lacquer:
   for (const x of [-0.2, 0.4]) add(new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.006), gap), false).position.set(x, SIDEBOARD_TOP - 0.07, front);
 }
 
-export function createRoom(container: HTMLElement, data: ShelfData, onState: (s: RoomState) => void) {
+/**
+ * Builds the room in stages. Between stages the browser gets a frame, so the page stays responsive
+ * and the loader can show progress; nothing big happens in one go (texture generation, every book
+ * cover, GPU uploads and shader compilation are all spread out).
+ */
+export async function createRoom(container: HTMLElement, data: ShelfData, onState: (s: RoomState) => void, onProgress?: (p: number, label: string) => void) {
+  const breathe = (p: number, label: string) => {
+    onProgress?.(p, label);
+    return new Promise<void>((res) => requestAnimationFrame(() => setTimeout(res, 0)));
+  };
+  await breathe(0.02, 'Unlocking the door');
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   // Pixel ratio adapts at runtime (see the frame loop); this is the ceiling
   const maxDpr = Math.min(devicePixelRatio, 1.75);
@@ -259,9 +269,11 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   const fill = new THREE.HemisphereLight('#ffe6cc', '#2e241c', 0.16);
   scene.add(fill);
 
-  // Room: white wall and floor
+  await breathe(0.08, 'Mixing plaster');
+  // Room: wall and floor
   const plaster = surfaceMaps(HEIGHTS.plaster, 512, 9, [0.82, 1]);
   plaster.normal.repeat.set(8, 6); plaster.roughness.repeat.set(8, 6);
+  await breathe(0.13, 'Weaving cloth');
   const lacquer = surfaceMaps(HEIGHTS.lacquer, 256, 1.5, [0.22, 0.36]);
   lacquer.normal.repeat.set(4, 1); lacquer.roughness.repeat.set(4, 1);
   const cloth = surfaceMaps(HEIGHTS.cloth, 256, 5, [0.6, 0.86]);
@@ -283,7 +295,9 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   wall.position.set(0, 1, WALL_Z);
   wall.receiveShadow = true;
   scene.add(wall);
+  await breathe(0.18, 'Laying the floor');
   buildArchitecture(scene, wallMat, lacquer);
+  await breathe(0.24, 'Cutting oak shelves');
   // Panel seams on the wall, the only trim in the room
   const seamMat = new THREE.MeshBasicMaterial({ color: '#7d6a58' });
   for (const x of [-0.9, 0.9]) {
@@ -313,7 +327,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   const books: Book[] = [];
   const decoSpots: THREE.Vector3[] = [];
 
-  data.categories.forEach((cat, i) => {
+  const total = data.projects.length;
+  for (const [i, cat] of data.categories.entries()) {
     const y = shelfY[i];
     const plank = new THREE.Mesh(new RoundedBoxGeometry(SHELF_W, SHELF_T, SHELF_D, 3, 0.004), shelfMat);
     plank.position.set(0, y, WALL_Z + SHELF_D / 2);
@@ -339,6 +354,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     const rowW = list.reduce((s, pp) => s + pp.t + 0.005, 0);
     let x = -rowW / 2 - 0.08;
     for (const p of list) {
+      // Every cover is a generated canvas: one book per frame
+      await breathe(0.28 + 0.44 * (books.length / Math.max(1, total)), `Binding books ${books.length + 1} / ${total}`);
       const b = new Book(p, paperMat, edgeTex, cloth);
       x += b.t / 2;
       b.shelfPos.set(x, y + SHELF_T / 2 + b.h / 2, WALL_Z + 0.012 + BOOK_DEPTH / 2);
@@ -351,11 +368,13 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     decoSpots.push(new THREE.Vector3(x + 0.2, y + SHELF_T / 2, WALL_Z + SHELF_D / 2));
     // Lived-in clutter around the books, and fairy lights along the wall above
     scene.add(dressShelf(i, y + SHELF_T / 2, WALL_Z + SHELF_D / 2, WALL_Z + SHELF_D, WALL_Z, -rowW / 2 - 0.08, x, SHELF_W / 2));
+    await breathe(0.28 + 0.44 * (books.length / Math.max(1, total)), 'Hanging fairy lights');
     scene.add(fairyLights(-0.62, 0.62, y + 0.43, WALL_Z + 0.004, 0.06, 3, i + 1));
-  });
+  }
 
   const hitList = books.flatMap((b) => b.hitMeshes);
 
+  await breathe(0.75, 'Booting the terminal');
   // Monitor on the sideboard, the techy half of the room
   const monitor = createMonitor(data.projects);
   monitor.group.position.set(-0.24, SIDEBOARD_TOP, WALL_Z + 0.31);
@@ -381,8 +400,9 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   camera.layers.enable(NO_INK);
   const camPos = new THREE.Vector3(0, TOP_Y + 0.2, 2);
   const camLook = new THREE.Vector3(0, TOP_Y + 0.15, 0);
-  const posSpring = new Spring3(camPos, 0.035, 0.8);
-  const lookSpring = new Spring3(camLook, 0.035, 0.8);
+  // Heavily damped: the camera glides in and never overshoots
+  const posSpring = new Spring3(camPos, 0.018, 0.76);
+  const lookSpring = new Spring3(camLook, 0.018, 0.76);
   let active = 0;
   let open: Book | null = null;
   let hovered: Book | null = null;
@@ -428,11 +448,6 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   let ready = false;
   renderer.domElement.style.opacity = '0';
   renderer.domElement.style.transition = 'opacity 0.6s ease';
-  renderer.compileAsync(scene, camera).catch(() => {}).then(() => {
-    ready = true;
-    invalidate();
-    requestAnimationFrame(() => { renderer.domElement.style.opacity = '1'; });
-  });
   const invalidate = (frames = 30) => { dirty = Math.max(dirty, frames); };
   new ResizeObserver(() => { resize(); invalidate(); }).observe(container);
   resize();
@@ -642,6 +657,25 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   lookSpring.set(camLook);
   sun.target.position.set(0.2, shelfY[0] + 0.1, -0.05);
   sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 5);
+
+  // Hand textures to the GPU a few at a time, then compile shaders (in parallel where supported)
+  const textures = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    for (const mat of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture) textures.add(v as THREE.Texture);
+  });
+  const texList = [...textures];
+  for (let k = 0; k < texList.length;) {
+    const t0 = performance.now();
+    while (k < texList.length && performance.now() - t0 < 8) renderer.initTexture(texList[k++]);
+    await breathe(0.8 + 0.12 * (k / texList.length), 'Unpacking textures');
+  }
+  await breathe(0.93, 'Warming up shaders');
+  await renderer.compileAsync(scene, camera).catch(() => {});
+  ready = true;
+  invalidate();
+  onProgress?.(1, 'Lights on');
+  requestAnimationFrame(() => { renderer.domElement.style.opacity = '1'; });
 
   return {
     setCategory(id: string) {

@@ -21,6 +21,18 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * One book: a hinged 3D model that can rest on a shelf, slide out, turn to the
  * camera, open and flip pages. All books share this class and differ only in data.
  */
+/** Moves 0..1 toward a target at a fixed speed (duration in seconds for the whole way) */
+class Glide {
+  x = 0;
+  constructor(public duration: number) {}
+  step(target: number, dt: number) {
+    const d = dt / this.duration;
+    this.x = target > this.x ? Math.min(target, this.x + d) : Math.max(target, this.x - d);
+    return this.x;
+  }
+}
+const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+
 export class Book {
   readonly group = new THREE.Group();
   readonly hitMeshes: THREE.Object3D[] = [];
@@ -36,11 +48,13 @@ export class Book {
   readonly presentQuat = new THREE.Quaternion();
 
   private hover = new Spring1(0, 0.12, 0.7);
-  // Slow, heavy springs: taking a book out should feel deliberate
-  private present = new Spring1(0, 0.022, 0.86);
-  private opening = new Spring1(0, 0.026, 0.85);
+  // Taking a book out and opening it are timed glides, not springs: no overshoot, no snap,
+  // the same calm speed every time. The path itself adds the easing per phase.
+  private present = new Glide(2.4);
+  private opening = new Glide(1.6);
   hoverTarget = 0;
   presentTarget = 0;
+  private openGoal = 0;
   openTarget = 0;
 
   spreads: Spread[] | null = null;
@@ -181,19 +195,21 @@ export class Book {
   /** True while any part of the book is still animating */
   get moving(): boolean {
     if (this.flipDir) return true;
-    return [this.hover, this.present, this.opening].some((s) => Math.abs(s.v) > 1e-5)
-      || Math.abs(this.hover.x - this.hoverTarget) > 1e-4 || Math.abs(this.present.x - this.presentTarget) > 1e-4;
+    return Math.abs(this.hover.v) > 1e-5 || Math.abs(this.hover.x - this.hoverTarget) > 1e-4
+      || this.present.x !== this.presentTarget || this.opening.x !== this.openGoal;
   }
 
   update(dt: number) {
     // Springs are tuned per 60 Hz frame: step them as often as 60 Hz would, so speed is the same on every display
     const steps = Math.min(4, Math.max(1, Math.round(dt * 60)));
-    let hv = 0, pr = 0, op = 0;
-    for (let i = 0; i < steps; i++) {
-      hv = this.hover.step(this.hoverTarget);
-      pr = clamp01(this.present.step(this.presentTarget));
-      op = clamp01(this.opening.step(this.openTarget * clamp01((pr - 0.82) / 0.18)));
-    }
+    let hv = 0;
+    for (let i = 0; i < steps; i++) hv = this.hover.step(this.hoverTarget);
+    // Closing runs the other way round: the cover shuts before the book travels back
+    const closing = this.openTarget === 0 && this.opening.x > 0;
+    const pr = this.present.step(closing ? Math.max(this.presentTarget, 1) : this.presentTarget, dt);
+    // The cover starts to open while the book is still settling into place
+    this.openGoal = pr >= 0.8 ? this.openTarget : 0;
+    const op = smoother(this.opening.step(this.openGoal, dt));
 
     // Path: slide straight out of the shelf first, then travel and turn
     const out = ease(clamp01(pr * 3));

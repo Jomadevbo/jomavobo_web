@@ -11,7 +11,7 @@ const groups = await byCategory();
   <div class="split">
     <div class="copy">
       <h2>Pick a layer.</h2>
-      {CATEGORIES.map((c, i) => (
+      {CATEGORIES.map((c) => (
         <div class="panel" data-panel={c} hidden>
           <div class="mono kicker">{CATEGORY_INFO[c].name}</div>
           <p>{CATEGORY_INFO[c].desc}</p>

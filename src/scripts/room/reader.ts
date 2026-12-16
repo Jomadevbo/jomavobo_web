@@ -1,6 +1,8 @@
 /**
  * The flat book reader. The 3D room takes a book out, opens it and flies the camera in; once
- * the book fills the view this layer takes over at the full size of the shelf card. From here
+ * the book fills the view this layer takes over. It is a fixed layer over the whole window, so
+ * the book keeps upright pages and may grow beyond the shelf card. It lives on <body>: the cards
+ * are transformed, and a fixed element inside a transformed one would be fixed to the card. From here
  * the pages are plain HTML, so screenshots can be large and text stays sharp; the page turn is
  * faked with one CSS 3D leaf.
  *
@@ -127,16 +129,16 @@ function buildPages(p: ShelfProject, stats: Promise<{ total: number | null; vers
 
 export interface ReaderState { index: number; count: number }
 
-export function createReader(stage: HTMLElement, onChange: (s: ReaderState) => void) {
+export function createReader(onChange: (s: ReaderState) => void) {
   const root = el('rd', `<div class="rd-book"><div class="rd-side l"></div><div class="rd-side r"></div><div class="rd-spine"></div></div>`);
   root.hidden = true;
-  stage.append(root);
+  document.body.append(root);
   const book = root.querySelector<HTMLElement>('.rd-book')!;
   const left = root.querySelector<HTMLElement>('.rd-side.l')!;
   const right = root.querySelector<HTMLElement>('.rd-side.r')!;
   const box = el('rd-zoom');
   box.hidden = true;
-  stage.append(box);
+  document.body.append(box);
 
   let pages: PageFn[] = [];
   let index = 0;
@@ -148,21 +150,23 @@ export function createReader(stage: HTMLElement, onChange: (s: ReaderState) => v
   const fill = (side: HTMLElement, i: number) => side.replaceChildren(page(i));
   const emit = () => onChange({ index, count: count() });
 
+  // Two upright pages side by side need a landscape window; otherwise one page at a time
+  const isWide = () => innerWidth >= 760 && innerWidth > (innerHeight - 116) * 1.05;
   function render() {
-    wide = stage.clientWidth >= 760;
+    wide = isWide();
     root.classList.toggle('single', !wide);
     if (wide) { fill(left, index * 2); fill(right, index * 2 + 1); }
     else fill(right, index);
     emit();
   }
-  new ResizeObserver(() => {
+  addEventListener('resize', () => {
     if (root.hidden || busy) return;
-    const w = stage.clientWidth >= 760;
+    const w = isWide();
     if (w === wide) return;
     // Keep the reader on the same content across the layout switch
     index = w ? Math.floor(index / 2) : index * 2;
     render();
-  }).observe(stage);
+  });
 
   // Screenshots open full size
   root.addEventListener('click', (e) => {
@@ -231,6 +235,8 @@ export function createReader(stage: HTMLElement, onChange: (s: ReaderState) => v
       index = 0;
       root.style.setProperty('--book', p.spine);
       root.hidden = false;
+      // The page behind stays put while reading
+      document.documentElement.style.overflow = 'hidden';
       render();
       root.classList.remove('on');
       void root.offsetWidth;
@@ -240,6 +246,7 @@ export function createReader(stage: HTMLElement, onChange: (s: ReaderState) => v
       box.hidden = true;
       if (root.hidden) return;
       root.classList.remove('on');
+      document.documentElement.style.overflow = '';
       setTimeout(() => { if (!root.classList.contains('on')) root.hidden = true; }, 380);
     },
     turn,

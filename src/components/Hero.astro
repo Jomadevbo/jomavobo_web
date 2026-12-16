@@ -144,16 +144,14 @@ const total = (await allProjects()).length;
     // The cursor itself stirs the word; no ring is drawn around it
     if (pointer.inside) { if (still) { pos.x = pointer.x; pos.y = pointer.y; } else pos.step(pointer.x, pointer.y); }
     const R = Math.max(0, radius.step(pointer.inside && t > 1.6 ? size : 0));
-    // The block faces the viewer; all motion comes from the particles. Aberration follows the stirring.
-    const push = R > 1 ? Math.hypot(pos.vx, pos.vy) : 0;
-    const ca = still ? 0 : Math.min(7, 1 + push * 0.1);
-    const dir = push > 0.01 ? Math.atan2(pos.vy, pos.vx) : 0;
+    // The block faces the viewer; all motion comes from the particles. Colour fringes come from the
+    // page-wide aberration (by position), not from the pointer.
     if (alt) {
       alt.frame(t, { x: pointer.x, y: pointer.y, inside: pointer.inside, vx: pos.vx, vy: pos.vy });
       read.style.opacity = '0';
       return;
     }
-    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: 0, ry: 0 }, { x: Math.cos(dir) * ca, y: Math.sin(dir) * ca * 0.4 }) : 0;
+    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: 0, ry: 0 }) : 0;
     read.style.opacity = String(Math.min(1, R / size));
     read.style.transform = `translate(${(pos.x + size * 1.55 + 12).toFixed(1)}px, ${(pos.y - 6).toFixed(1)}px)`;
     read.textContent = `X ${String(Math.round(pos.x)).padStart(4, '0')}  PTS ${dots?.count ?? 0}  DSP ${disp.toFixed(2)}`;
