@@ -1,4 +1,17 @@
+/* Category colour, registered so it can animate when the selected category changes */
+@property --cat { syntax: '<color>'; inherits: true; initial-value: #d0683a; }
+@property --cat-soft { syntax: '<color>'; inherits: true; initial-value: #f5cfb8; }
+@property --cat-deep { syntax: '<color>'; inherits: true; initial-value: #9a4219; }
+
 :root {
+  transition: --cat 0.9s ease, --cat-soft 0.9s ease, --cat-deep 0.9s ease;
+  /* Fixed palette: every colourful surface on the site draws from these */
+  --terra: #d0683a;
+  --amber: #e7a54b;
+  --sage: #3f9466;
+  --blue: #4c6fb8;
+  --violet: #8a5cc0;
+  --rose: #d9738a;
   --cream: #f3eee5;
   --cream-hi: #fbf8f2;
   --cream-lo: #eae2d4;
@@ -7,7 +20,7 @@
   --muted: #6e665a;
   --trim: #8f8473;
   --line: rgba(150, 138, 118, 0.35);
-  --accent: #b4532a;
+  --accent: var(--cat-deep);
   --sans: 'Inter Tight Variable', 'Inter Tight', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -40,6 +53,8 @@ img, svg { display: block; }
   transition: transform 0.4s var(--ease), background 0.25s;
 }
 .btn:hover { transform: translateY(-2px); }
+.btn-ink { transition: transform 0.4s var(--ease), background 0.35s; }
+.btn-ink:hover { background: var(--cat-deep); }
 .btn-ink { background: var(--ink); color: #f6f1e8; }
 .btn-ink:hover { color: #f6f1e8; }
 .btn-line { border-color: rgba(26, 24, 20, 0.25); background: transparent; }
@@ -76,3 +91,31 @@ img, svg { display: block; }
   background: conic-gradient(from var(--ga), #ff8a5c, #ffd36e, #8de0a6, #7cc4ff, #c89bff, #ff8a5c);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+
+/* Custom cursor, driven by src/scripts/cursor.ts. Text fields keep the native caret. */
+.has-cur, .has-cur * { cursor: none !important; }
+.has-cur :is(input, textarea, [contenteditable='true']) { cursor: text !important; }
+.cur { position: fixed; inset: 0; z-index: 10000; pointer-events: none; opacity: 0; }
+.cur-dot { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); will-change: transform; }
+.cur-ring { position: absolute; left: 0; top: 0; border-radius: 50%; border: 1.5px solid rgba(26, 24, 20, 0.7); will-change: transform, width;
+  transition: border-color 0.3s, background-color 0.3s, border-style 0s; }
+.cur-ring i { position: absolute; left: 50%; top: 50%; width: 1.5px; height: 5px; margin: -2.5px 0 0 -0.75px; background: rgba(26, 24, 20, 0.7);
+  transition: opacity 0.3s; }
+.cur-ring i { left: calc(50% - 0.75px); top: -8px; margin: 0; transform-origin: 50% calc(var(--half, 15px) + 8px); transform: rotate(var(--a)); }
+.cur-ring i:nth-child(1) { --a: 0deg; } .cur-ring i:nth-child(2) { --a: 90deg; } .cur-ring i:nth-child(3) { --a: 180deg; } .cur-ring i:nth-child(4) { --a: 270deg; }
+.cur-arrow { position: absolute; top: 50%; width: 0; height: 0; margin-top: -4px; border: 4px solid transparent; opacity: 0; transition: opacity 0.25s; }
+.cur-arrow.l { left: -12px; border-right-color: var(--ink); }
+.cur-arrow.r { right: -12px; border-left-color: var(--ink); }
+.cur-label { position: absolute; left: 0; top: 0; padding: 3px 7px; border-radius: 6px; background: rgba(251, 248, 242, 0.9); color: var(--ink);
+  font-size: 11px; white-space: nowrap; opacity: 0; transition: opacity 0.25s; }
+.cur-label:not(:empty) { opacity: 1; }
+/* A thin light halo keeps the ring readable on dark buttons as well as on cream */
+.cur[data-mode='hover'] .cur-ring { border-color: var(--cat-deep); background-color: color-mix(in srgb, var(--cat) 16%, transparent);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75), inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); }
+.cur[data-mode='hover'] .cur-ring i { background: var(--cat-deep); }
+.cur[data-mode='field'] .cur-ring { border-style: dashed; border-color: color-mix(in srgb, var(--cat-deep) 70%, transparent);
+  background: radial-gradient(closest-side, transparent 70%, color-mix(in srgb, var(--cat) 10%, transparent)); }
+.cur[data-mode='field'] .cur-ring i { opacity: 0; }
+.cur[data-mode='drag'] .cur-arrow { opacity: 1; }
+.cur[data-mode='drag'] .cur-ring i:nth-child(2), .cur[data-mode='drag'] .cur-ring i:nth-child(4) { opacity: 0; }

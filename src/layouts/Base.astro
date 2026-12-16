@@ -1,4 +1,5 @@
 ---
+import SettingsMenu from '../components/SettingsMenu.astro';
 import '@fontsource-variable/inter-tight';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
@@ -22,5 +23,10 @@ const { title = 'jomavobo', description = 'Browser tools, games and Minecraft mo
   </head>
   <body>
     <slot />
+    <SettingsMenu />
+    <script>
+      import { startCursor } from '../scripts/cursor';
+      startCursor();
+    </script>
   </body>
 </html>

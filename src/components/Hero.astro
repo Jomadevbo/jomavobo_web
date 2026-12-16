@@ -24,15 +24,16 @@ const total = (await allProjects()).length;
       <span class="hide-sm">01 / 04</span>
     </div>
 
-    <div class="word-box" data-drop>
+    <div class="word-box" data-drop data-cursor="field">
       <div class="aura" aria-hidden="true" data-aura>
         <span style="--c:#c9774e;--w:46%;--x:4%;--y:-10%"></span>
         <span style="--c:#e3b067;--w:34%;--x:30%;--y:20%"></span>
         <span style="--c:#9db0a0;--w:38%;--x:52%;--y:-16%"></span>
         <span style="--c:#5e78a8;--w:40%;--x:66%;--y:14%"></span>
+        <span style="--c:#8a5cc0;--w:30%;--x:82%;--y:-20%"></span>
+        <span style="--c:#d9738a;--w:26%;--x:18%;--y:34%"></span>
       </div>
       <h1 class="word" data-word>jomavobo</h1>
-      <div class="drop" aria-hidden="true" data-glass></div>
       <span class="mono readout" aria-hidden="true" data-read></span>
     </div>
 
@@ -54,8 +55,8 @@ const total = (await allProjects()).length;
 <style>
   .hero { position: relative; min-height: max(100svh, 720px); overflow: hidden; display: flex; flex-direction: column;
     background: radial-gradient(110% 80% at 50% 10%, var(--cream-hi), var(--cream) 60%, var(--cream-lo)); }
-  .band { position: absolute; left: -10%; right: -10%; top: 56%; height: 34%; background: linear-gradient(90deg, #c9774e, #d9b98f 34%, #9db0a0 66%, #5e78a8);
-    filter: blur(80px); opacity: 0.32; transform: rotate(-3deg); }
+  .band { position: absolute; left: -10%; right: -10%; top: 56%; height: 34%; background: linear-gradient(90deg, var(--terra), var(--amber) 28%, var(--sage) 52%, var(--blue) 76%, var(--violet));
+    filter: blur(80px); opacity: 0.5; transform: rotate(-3deg); }
   .top { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 44px var(--pad) 0; flex-wrap: wrap; }
   .brand { font-weight: 600; font-size: 18px; letter-spacing: -0.02em; text-decoration: none; }
   .nav { display: flex; gap: 2px; padding: 5px; border-radius: 12px; flex-wrap: wrap; }
@@ -63,7 +64,7 @@ const total = (await allProjects()).length;
   .nav a:hover { background: rgba(255, 255, 255, 0.6); color: var(--ink); }
   .main { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 0 var(--pad) 40px; }
   .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
-  .word-box { position: relative; cursor: none; touch-action: pan-y; }
+  .word-box { position: relative; touch-action: pan-y; }
   .word { margin: 0; font-size: clamp(76px, 19vw, 290px); line-height: 0.86; letter-spacing: -0.065em; font-weight: 600; white-space: nowrap; }
   .word { position: relative; z-index: 1; transition: color 0.3s; }
   .word:global(.pw-on) { color: transparent; }
@@ -71,10 +72,7 @@ const total = (await allProjects()).length;
   .aura { position: absolute; inset: -8% -4%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 2.4s var(--ease) 0.4s; }
   .is-in .aura { opacity: 1; }
   .aura span { position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 1.6; border-radius: 50%;
-    background: radial-gradient(closest-side, var(--c), transparent); opacity: 0.62; filter: blur(34px) saturate(1.15); mix-blend-mode: multiply; will-change: transform; }
-  .drop { position: absolute; z-index: 3; left: 0; top: 0; width: 0; height: 0; border-radius: 50%; pointer-events: none; will-change: transform;
-    border: 1px solid rgba(255, 255, 255, 0.9); background: radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 30%);
-    box-shadow: inset 0 -12px 26px rgba(120, 80, 40, 0.14), inset 0 8px 20px rgba(255, 255, 255, 0.6), 0 30px 50px -24px rgba(70, 50, 20, 0.45); }
+    background: radial-gradient(closest-side, var(--c), transparent); opacity: 0.85; filter: blur(30px) saturate(1.35); mix-blend-mode: multiply; will-change: transform; }
   .readout { position: absolute; z-index: 3; left: 0; top: 0; color: var(--accent); white-space: nowrap; pointer-events: none; }
   .foot { margin-top: clamp(10px, 3.6vw, 56px); display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
   .foot p { margin: 0; font-size: 19px; line-height: 1.5; max-width: 34ch; color: var(--ink-soft); }
@@ -84,7 +82,7 @@ const total = (await allProjects()).length;
   .cue-track { position: relative; width: 1px; height: 36px; background: rgba(143, 132, 115, 0.3); overflow: hidden; }
   .cue-bar { position: absolute; inset: 0; background: var(--ink); animation: cue 2.6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
   @keyframes cue { 0% { transform: translateY(-100%); } 50% { transform: translateY(0); } 100% { transform: translateY(100%); } }
-  @media (max-width: 640px) { .hide-sm, .readout { display: none; } .word-box { cursor: auto; } }
+  @media (max-width: 640px) { .hide-sm, .readout { display: none; } }
 </style>
 
 <script>
@@ -96,13 +94,15 @@ const total = (await allProjects()).length;
 
   const box = root.querySelector<HTMLElement>('[data-drop]')!;
   const word = box.querySelector<HTMLElement>('[data-word]')!;
-  const glass = box.querySelector<HTMLElement>('[data-glass]')!;
   const read = box.querySelector<HTMLElement>('[data-read]')!;
   const blobs = [...box.querySelectorAll<HTMLElement>('[data-aura] span')];
   const pointer = trackPointer(box);
+  const wide = trackPointer(root);
+  // The word block turns toward the mouse anywhere in the hero, and sways a little on its own
+  const turn = new Spring2(0, 0, 0.03, 0.86);
   const still = reducedMotion();
 
-  const pos = new Spring2(box.offsetWidth * 0.3, box.offsetHeight * 0.5, 0.03, 0.86);
+  const pos = new Spring2(box.offsetWidth * 0.3, box.offsetHeight * 0.5, 0.22, 0.62);
   const radius = new Spring1(0, 0.04, 0.82);
   const aura = new Spring2(0, 0, 0.02, 0.9);
 
@@ -119,21 +119,18 @@ const total = (await allProjects()).length;
   tickWhileVisible(root, (t) => {
     const w = box.offsetWidth, h = box.offsetHeight;
     const size = Math.min(84, h * 0.33);
-    const tx = pointer.inside ? pointer.x : w * (0.5 + Math.sin(t * 0.3) * 0.34);
-    const ty = pointer.inside ? pointer.y : h * (0.5 + Math.sin(t * 0.55) * 0.14);
-    if (still) { pos.x = w * 0.62; pos.y = h * 0.5; } else pos.step(tx, ty);
-    const R = Math.max(0, still ? size : radius.step(t < 1.6 ? 0 : size));
-    const sp = Math.min(pos.speed / 60, 0.15);
-    const ang = Math.atan2(pos.vy, pos.vx);
-
-    glass.style.width = glass.style.height = `${(R * 2).toFixed(1)}px`;
-    glass.style.transform = `translate(${(pos.x - R).toFixed(1)}px, ${(pos.y - R).toFixed(1)}px) rotate(${ang}rad) scale(${1 + sp}, ${1 - sp * 0.5})`;
-
-    const disp = dots ? dots.frame(t, still ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }) : 0;
-    read.style.transform = `translate(${(pos.x + R + 14).toFixed(1)}px, ${(pos.y - 6).toFixed(1)}px)`;
+    // The cursor itself is the pusher: its ring in this area shows the reach of the field
+    box.style.setProperty('--cursor-size', `${(size * 1.9 * 1.6).toFixed(0)}px`);
+    if (pointer.inside) { if (still) { pos.x = pointer.x; pos.y = pointer.y; } else pos.step(pointer.x, pointer.y); }
+    const R = Math.max(0, radius.step(pointer.inside && t > 1.6 ? size : 0));
+    if (still) { turn.x = -6; turn.y = 10; }
+    else turn.step(wide.inside ? -wide.ny * 12 : Math.sin(t * 0.4) * 4 - 4, wide.inside ? wide.nx * 22 : Math.sin(t * 0.27) * 10 + 6);
+    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: turn.x, ry: turn.y }) : 0;
+    read.style.opacity = String(Math.min(1, R / size));
+    read.style.transform = `translate(${(pos.x + size * 1.55 + 12).toFixed(1)}px, ${(pos.y - 6).toFixed(1)}px)`;
     read.textContent = `X ${String(Math.round(pos.x)).padStart(4, '0')}  PTS ${dots?.count ?? 0}  DSP ${disp.toFixed(2)}`;
 
-    // The colour field drifts on its own and leans toward the droplet
+    // The colour field drifts on its own and leans toward the cursor
     aura.step((pos.x / w - 0.5) * 60, (pos.y / h - 0.5) * 30);
     blobs.forEach((b, i) => {
       const a = t * (0.16 + i * 0.03) + i * 1.7;

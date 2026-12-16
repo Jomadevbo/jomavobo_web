@@ -229,5 +229,9 @@ export class Book {
         this.leafPivot.visible = false;
       }
     }
+    // Inner pages are hidden inside a closed book; skipping them saves four draws per book, per pass
+    const inside = this.opening.x > 0.002 || this.present.x > 0.5;
+    this.leftPage.visible = this.rightPage.visible = inside;
+    this.leafPivot.visible = inside && this.flipDir !== 0;
   }
 }

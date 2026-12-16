@@ -6,6 +6,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CATEGORY_COLORS } from '../../lib/categories';
+import { settings } from '../settings';
 import { StylePass, LOOKS, type LookName } from './stylePass';
 import { Spring1, tickWhileVisible, reducedMotion } from '../motion';
 import { Book, BOOK_DEPTH, type Spread, type PageTex } from './book';
@@ -193,7 +195,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   // Pixel ratio adapts at runtime (see the frame loop); this is the ceiling
   const maxDpr = Math.min(devicePixelRatio, 1.75);
-  let dpr = maxDpr;
+  // Start a step below the ceiling; the adaptive loop climbs if the device keeps up
+  let dpr = Math.min(maxDpr, 1.5);
   renderer.setPixelRatio(dpr);
   // Glass refraction samples a half resolution copy of the scene: invisible through a blurry prism, half the cost
   renderer.transmissionResolutionScale = 0.5;
@@ -254,6 +257,15 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   const paperSurf = surfaceMaps(HEIGHTS.paper, 256, 2.5, [0.86, 0.98]);
   paperSurf.normal.repeat.set(3, 3); paperSurf.roughness.repeat.set(3, 3);
   const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, roughnessMap: plaster.roughness, normalMap: plaster.normal, normalScale: new THREE.Vector2(0.12, 0.12) });
+  // The plaster takes a light wash of the selected category's colour
+  const wallTarget = new THREE.Color('#ffffff');
+  const setWallTint = (id: string) => {
+    const c = CATEGORY_COLORS[id as keyof typeof CATEGORY_COLORS];
+    wallTarget.set('#ffffff');
+    if (c) wallTarget.lerp(new THREE.Color(c.soft), 0.95);
+  };
+  setWallTint(data.categories[0]?.id ?? 'tools');
+  wallMat.color.copy(wallTarget);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), wallMat);
   wall.position.set(0, 1, WALL_Z);
   wall.receiveShadow = true;
@@ -347,8 +359,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   composer.addPass(new OutputPass());
   // Stylised look after tone mapping, so it works on display colours; SMAA then smooths the ink
   const params = new URLSearchParams(location.search);
-  const stored = (() => { try { return localStorage.getItem('room-look'); } catch { return null; } })();
-  const startLook = (params.get('look') ?? stored ?? 'ink') as LookName;
+  // ?look= in the address overrides the saved setting (handy for comparing)
+  const startLook = (params.get('look') ?? settings.get().look) as LookName;
   const style = new StylePass(scene, camera, startLook in LOOKS ? startLook : 'ink');
   composer.addPass(style);
   if (hq) composer.addPass(new SMAAPass());
@@ -364,6 +376,16 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   }
   // Render on demand: frames are only drawn while something moves, plus a short tail so springs settle
   let dirty = 30;
+  // Shaders compile in the background (parallel compile where the driver supports it), so scrolling
+  // into the room never stalls on a synchronous compile. The canvas fades in once they are ready.
+  let ready = false;
+  renderer.domElement.style.opacity = '0';
+  renderer.domElement.style.transition = 'opacity 0.6s ease';
+  renderer.compileAsync(scene, camera).catch(() => {}).then(() => {
+    ready = true;
+    invalidate();
+    requestAnimationFrame(() => { renderer.domElement.style.opacity = '1'; });
+  });
   const invalidate = (frames = 30) => { dirty = Math.max(dirty, frames); };
   new ResizeObserver(() => { resize(); invalidate(); }).observe(container);
   resize();
@@ -454,6 +476,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       ray.setFromCamera(ndc, camera);
       const hit = ray.intersectObjects([open.leftPage, open.rightPage], false)[0];
       canvas.style.cursor = hit ? 'pointer' : 'default';
+      canvas.dataset.cursor = hit ? 'hover' : 'read';
+      delete canvas.dataset.cursorLabel;
       return;
     }
     ray.setFromCamera(ndc, camera);
@@ -465,6 +489,9 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       if (b) b.hoverTarget = 1;
     }
     canvas.style.cursor = b ? 'pointer' : 'default';
+    // Tell the site cursor what a click would do here
+    canvas.dataset.cursor = b ? 'hover' : 'drag';
+    if (b) canvas.dataset.cursorLabel = 'Open'; else delete canvas.dataset.cursorLabel;
   });
   canvas.addEventListener('pointerleave', () => { if (hovered) hovered.hoverTarget = 0; hovered = null; pointerN.set(0, 0); down = null; });
   canvas.addEventListener('pointerdown', (e) => { if (editing) return; setNdc(e); down = { x: e.clientX, y: e.clientY, pan: panX, yaw, pitch }; });
@@ -511,6 +538,10 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       camera.position.copy(tmpPos);
       camera.lookAt(tmpLook);
     }
+    // Wall colour eases toward the selected category's tint
+    const before = wallMat.color.getHex();
+    wallMat.color.lerp(wallTarget, 1 - Math.exp(-dt * 3));
+    const wallChanged = wallMat.color.getHex() !== before;
     let booksMoving = false;
     for (const b of books) { if (b.moving) booksMoving = true; b.update(dt); }
     style.calmTarget = open || editing ? 1 : 0;
@@ -528,8 +559,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     lastCam.copy(camera.position);
     lastLook.copy(tmpLook);
     if (sunMoving || booksMoving || editing) renderer.shadowMap.needsUpdate = true;
-    if (camMoving || sunMoving || booksMoving || styleMoving || editing) invalidate(4);
-    if (dirty <= 0) { frames = 0; return; }
+    if (camMoving || sunMoving || booksMoving || styleMoving || wallChanged || editing) invalidate(4);
+    if (dirty <= 0 || !ready) { frames = 0; return; }
     dirty--;
     composer.render();
     adapt(dt);
@@ -544,7 +575,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     slow = ema > 1 / 38 ? slow + 1 : 0;
     fast = ema < 1 / 56 ? fast + 1 : 0;
     if (slow > 40 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slow = 0; resize(); }
-    else if (fast > 600 && dpr < maxDpr) { dpr = Math.min(maxDpr, dpr + 0.25); fast = 0; resize(); }
+    else if (fast > 240 && dpr < maxDpr) { dpr = Math.min(maxDpr, dpr + 0.25); fast = 0; resize(); }
   }
 
   // Start on the first shelf without a camera flight
@@ -560,11 +591,13 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       if (i < 0 || i === active) return;
       closeBook();
       active = i;
+      setWallTint(id);
       panX = 0;
       yaw = 0;
       pitch = 0;
     },
     /** Hooks for the room editor */
+    renderer,
     editor: {
       scene, camera, canvas, objects,
       look: () => tmpLook.clone(),
@@ -581,7 +614,6 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       if (!(name in LOOKS)) return;
       style.setLook(name);
       invalidate();
-      try { localStorage.setItem('room-look', name); } catch { /* private mode */ }
     },
     get look() { return style.name; },
     openProject(id: string) { const b = books.find((x) => x.project.id === id); if (b) openBook(b); },

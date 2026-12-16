@@ -3,10 +3,10 @@ import { byCategory } from '../lib/projects';
 const g = await byCategory();
 const sphere = (a: string, b: string, c: string) => `radial-gradient(circle at 32% 28%, ${a} 0%, ${b} 45%, ${c} 100%)`;
 const orbs = [
-  { x: '8%', y: '16%', s: 'min(26vw, 360px)', z: 40, bg: sphere('#EBC2A6', '#C9774E', '#8E4A2B') },
-  { x: '70%', y: '8%', s: 'min(18vw, 250px)', z: 24, bg: sphere('#D5E0D6', '#9DB0A0', '#5F7566') },
-  { x: '72%', y: '60%', s: 'min(28vw, 390px)', z: 52, bg: sphere('#CBD5E8', '#5E78A8', '#33476F') },
-  { x: '24%', y: '70%', s: 'min(11vw, 150px)', z: 14, bg: sphere('#F1E2C8', '#D9B98F', '#A58556') }
+  { x: '8%', y: '16%', s: 'min(26vw, 360px)', z: 40, bg: sphere('#F4C3A4', '#D0683A', '#8A3A16') },
+  { x: '70%', y: '8%', s: 'min(18vw, 250px)', z: 24, bg: sphere('#BFE6CD', '#3F9466', '#1F5A39') },
+  { x: '72%', y: '60%', s: 'min(28vw, 390px)', z: 52, bg: sphere('#C9D7F5', '#4C6FB8', '#263E75') },
+  { x: '24%', y: '70%', s: 'min(11vw, 150px)', z: 14, bg: sphere('#E8D6F7', '#8A5CC0', '#53308A') }
 ];
 const stats = [
   { n: g.tools.length, label: 'Browser tools' },
@@ -43,7 +43,8 @@ const stats = [
 
 <style>
   .about { position: relative; min-height: 860px; overflow: hidden; border-top: 1px solid var(--line); display: grid; place-items: center; padding: 120px 20px 100px;
-    background: radial-gradient(120% 90% at 50% 0%, var(--cream-hi), var(--cream) 55%, var(--cream-lo)); }
+    background: radial-gradient(50% 45% at 12% 30%, rgba(208, 104, 58, 0.16), transparent 70%), radial-gradient(45% 45% at 88% 75%, rgba(76, 111, 184, 0.16), transparent 70%),
+      radial-gradient(40% 40% at 80% 12%, rgba(63, 148, 102, 0.12), transparent 70%), radial-gradient(120% 90% at 50% 0%, var(--cream-hi), var(--cream) 55%, var(--cream-lo)); }
   .label { position: absolute; left: var(--pad); right: var(--pad); top: 36px; display: flex; justify-content: space-between; }
   .orb { position: absolute; aspect-ratio: 1; will-change: transform; }
   .ball { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset -18px -26px 50px rgba(40, 20, 0, 0.18), 0 40px 60px -30px rgba(70, 50, 20, 0.3); scale: 0.7; translate: none; transition-property: opacity, scale; }

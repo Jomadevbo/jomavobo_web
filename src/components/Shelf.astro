@@ -50,12 +50,7 @@ const data: ShelfData = {
     </div>
   </div>
 
-  <div class="stage" data-stage>
-    <div class="look mono" role="radiogroup" aria-label="Render style" data-look hidden>
-      <button type="button" role="radio" data-look-btn="ink">Ink</button>
-      <button type="button" role="radio" data-look-btn="photo">Photo</button>
-      <span class="look-pill" aria-hidden="true"></span>
-    </div>
+  <div class="stage" data-stage data-cursor="drag">
     <div class="controls" data-controls hidden>
       <button type="button" class="ctl" data-close aria-label="Put the book back">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -110,7 +105,7 @@ const data: ShelfData = {
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tab { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(26, 24, 20, 0.16); background: rgba(255, 255, 255, 0.6); cursor: pointer;
     backdrop-filter: blur(10px); transition: background 0.25s, color 0.25s; }
-  .tab[aria-selected='true'] { background: var(--ink); color: #f6f1e8; border-color: var(--ink); }
+  .tab[aria-selected='true'] { background: var(--cat-deep); color: #fff; border-color: var(--cat-deep); }
 
   .stage { position: relative; height: clamp(620px, 92vh, 900px); }
   .stage :global(canvas) { outline: none; }
@@ -127,16 +122,6 @@ const data: ShelfData = {
   .primary { min-height: 44px; margin-left: 6px; }
   .primary[hidden] { display: none; }
 
-  .look { position: absolute; left: var(--pad); bottom: 32px; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px;
-    background: rgba(255, 255, 255, 0.66); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
-    border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 16px 32px -18px rgba(60, 45, 25, 0.35); transition: opacity 0.4s var(--ease), translate 0.4s var(--ease); }
-  .look[hidden] { display: none; }
-  .look button { position: relative; z-index: 1; min-width: 64px; min-height: 36px; border: 0; background: none; cursor: pointer; color: rgba(26, 24, 20, 0.55); font: inherit; transition: color 0.3s; }
-  .look button[aria-checked='true'] { color: #f6f1e8; }
-  .look-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 9px; background: var(--ink);
-    transition: translate 0.45s cubic-bezier(0.34, 1.4, 0.64, 1); }
-  .look[data-on='photo'] .look-pill { translate: 100% 0; }
-  .is-reading .look { opacity: 0; translate: 0 10px; pointer-events: none; }
 
   .fallback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   :global(.no-webgl) .fallback { position: static; width: auto; height: auto; clip: auto; padding: 0 var(--pad) 80px; }
@@ -154,6 +139,7 @@ const data: ShelfData = {
 
 <script>
   import { category, type CategoryId } from '../scripts/store';
+  import { settings, commands } from '../scripts/settings';
   import type { ShelfData } from '../scripts/room/types';
 
   const root = document.querySelector<HTMLElement>('[data-shelf]')!;
@@ -207,20 +193,8 @@ const data: ShelfData = {
       if (href) { primary.href = href; primary.textContent = s.project.url ? 'Open in browser' : `Download ${rel!.version}`; }
     });
     category.sub((c) => room.setCategory(c));
-    const lookBox = root.querySelector<HTMLElement>('[data-look]')!;
-    const showLook = (n: string) => {
-      lookBox.dataset.on = n;
-      lookBox.querySelectorAll<HTMLButtonElement>('[data-look-btn]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.lookBtn === n)));
-    };
-    lookBox.querySelectorAll<HTMLButtonElement>('[data-look-btn]').forEach((b) =>
-      b.addEventListener('click', () => { room.setLook(b.dataset.lookBtn as 'ink' | 'photo'); showLook(room.look); }));
-    showLook(room.look);
-    lookBox.hidden = false;
+    settings.sub((st) => room.setLook(st.look));
     if (import.meta.env.DEV) (window as unknown as { __room: unknown }).__room = room;
-    // Room editor: only loaded with ?edit, and only usable with the admin key
-    if (new URLSearchParams(location.search).has('edit')) {
-      import('../scripts/room/editor').then((m) => m.startEditor(stage, room));
-    }
     root.querySelector('[data-close]')!.addEventListener('click', () => room.close());
     prev.addEventListener('click', () => room.turn(-1));
     next.addEventListener('click', () => room.turn(1));
@@ -230,12 +204,27 @@ const data: ShelfData = {
       if (e.key === 'ArrowRight') room.turn(1);
       if (e.key === 'ArrowLeft') room.turn(-1);
     });
+    return room;
   }
 
+  // One room per page: every caller shares the same boot
+  let booting: ReturnType<typeof boot> | null = null;
+  const ensureRoom = () => (booting ??= boot());
+
+  // Room editor: opened from Settings > Admin (or ?edit). The editor checks the admin key itself.
+  async function openEditor() {
+    root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const room = await ensureRoom();
+    if (!room || stage.querySelector('.re-panel, .re-gate')) return;
+    const m = await import('../scripts/room/editor');
+    await m.startEditor(stage, room);
+  }
+  commands.addEventListener('edit-room', openEditor);
+
   // Load Three.js only when the shelf comes close to the viewport
-  if (new URLSearchParams(location.search).has('edit')) { root.scrollIntoView(); boot(); }
+  if (new URLSearchParams(location.search).has('edit')) openEditor();
   else {
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); boot(); } }, { rootMargin: '600px 0px' });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); ensureRoom(); } }, { rootMargin: '600px 0px' });
     io.observe(root);
   }
 </script>

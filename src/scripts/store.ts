@@ -1,4 +1,4 @@
-import { CATEGORIES } from '../lib/categories';
+import { CATEGORIES, CATEGORY_COLORS } from '../lib/categories';
 
 type Listener<T> = (value: T) => void;
 
@@ -34,6 +34,10 @@ export const category = store<CategoryId>(initialCategory());
 
 if (typeof history !== 'undefined') {
   category.sub((c) => {
+    const col = CATEGORY_COLORS[c], st = document.documentElement.style;
+    st.setProperty('--cat', col.cat);
+    st.setProperty('--cat-soft', col.soft);
+    st.setProperty('--cat-deep', col.deep);
     const url = new URL(location.href);
     url.searchParams.set('shelf', c);
     history.replaceState(history.state, '', url);

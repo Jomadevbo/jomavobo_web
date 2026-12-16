@@ -1,5 +1,6 @@
 ---
 import { byCategory, CATEGORIES, CATEGORY_INFO } from '../lib/projects';
+import { CATEGORY_COLORS } from '../lib/categories';
 const groups = await byCategory();
 ---
 <section class="picker" id="projects" data-picker>
@@ -23,11 +24,11 @@ const groups = await byCategory();
     </div>
 
     <div class="carousel">
-    <div class="stack" role="tablist" aria-label="Project categories" data-stack>
+    <div class="stack" role="tablist" aria-label="Project categories" data-stack data-cursor="drag" data-cursor-label="Drag">
       <div class="blob b1" aria-hidden="true" data-blob="18"></div>
       <div class="blob b2" aria-hidden="true" data-blob="26"></div>
       {CATEGORIES.map((c, k) => (
-        <button type="button" role="tab" class="sheet" data-sheet={c} style={`--d:${(0.2 + k * 0.1).toFixed(2)}s`}>
+        <button type="button" role="tab" class="sheet" data-sheet={c} style={`--d:${(0.2 + k * 0.1).toFixed(2)}s;--c:${CATEGORY_COLORS[c].cat}`}>
           <span class="g3-face glass">
             <span class="mono head"><span>0{CATEGORIES.indexOf(c) + 1} {CATEGORY_INFO[c].name}</span><span>{groups[c].length}</span></span>
             <span class="body">
@@ -55,7 +56,7 @@ const groups = await byCategory();
 
 <style>
   .picker { position: relative; overflow: hidden; border-top: 1px solid var(--line); padding: 110px var(--pad) 130px;
-    background: linear-gradient(180deg, #efe8dc, var(--cream) 40%, #f6f2ea); }
+    background: radial-gradient(55% 60% at 75% 45%, color-mix(in srgb, var(--cat-soft) 70%, transparent), transparent 75%), linear-gradient(180deg, #efe8dc, var(--cream) 40%, #f6f2ea); }
   .ruler { position: absolute; left: 0; right: 0; top: 0; height: 18px; border-bottom: 1px solid rgba(150, 138, 118, 0.3);
     background: repeating-linear-gradient(90deg, rgba(150, 138, 118, 0.5) 0 1px, transparent 1px 10px) bottom / 100% 5px no-repeat,
       repeating-linear-gradient(90deg, rgba(150, 138, 118, 0.7) 0 1px, transparent 1px 100px) bottom / 100% 10px no-repeat; }
@@ -68,18 +69,18 @@ const groups = await byCategory();
   .panel[hidden] { display: none; }
   @keyframes swap { from { opacity: 0; translate: 0 12px; } }
   .kicker { display: flex; align-items: center; gap: 12px; color: var(--accent); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cat); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cat) 22%, transparent); }
   .panel p { margin: 0; font-size: 19px; line-height: 1.55; color: var(--ink-soft); max-width: 38ch; }
   .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .chips li { padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(150, 138, 118, 0.4); color: var(--ink-soft); text-transform: none; font-size: 13px; }
+  .chips li { padding: 7px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--cat) 35%, transparent); background: color-mix(in srgb, var(--cat-soft) 35%, transparent); color: var(--ink-soft); text-transform: none; font-size: 13px; }
 
   .carousel { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
   /* The carousel is a shallow cylinder: the selected layer stands in front, the others turn away along the arc */
   .stack { position: relative; height: clamp(360px, 36vw, 500px); perspective: 1300px; perspective-origin: 50% 40%; touch-action: pan-y; cursor: grab; user-select: none; }
   .stack.is-drag { cursor: grabbing; }
   .blob { position: absolute; will-change: transform; pointer-events: none; }
-  .b1 { left: 30%; top: 2%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e9b394, #c9774e 55%, #8e4a2b); opacity: 0.7; }
-  .b2 { left: 32%; top: 70%; width: 36%; height: 12%; border-radius: 4px; background: #9db0a0; opacity: 0.75; }
+  .b1 { left: 30%; top: 2%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--cat-soft), var(--cat) 55%, var(--cat-deep)); opacity: 0.85; }
+  .b2 { left: 32%; top: 70%; width: 36%; height: 12%; border-radius: 4px; background: linear-gradient(90deg, var(--amber), var(--rose)); opacity: 0.8; }
   .sheet { position: absolute; left: 25%; top: 12%; width: 50%; height: 76%; border-radius: 16px; padding: 0; border: 0; background: none; cursor: pointer;
     text-align: left; color: var(--ink); opacity: 0; translate: 0 40px; transition: translate 1s var(--ease), opacity 1.2s var(--ease); transition-delay: var(--d); }
   .is-drag .sheet { cursor: grabbing; }
@@ -88,7 +89,8 @@ const groups = await byCategory();
     border: 1px solid rgba(255, 255, 255, 0.85); transition: background 0.4s; }
   .is-in .sheet { opacity: var(--o, 1); translate: 0 0; }
   .is-ready .sheet { transition: opacity 0.2s linear; }
-  .sheet[aria-selected='true'] .g3-face { background: linear-gradient(150deg, rgba(251, 248, 242, 0.94), rgba(251, 248, 242, 0.78)); }
+  .sheet[aria-selected='true'] .g3-face { background: linear-gradient(150deg, rgba(251, 248, 242, 0.92), color-mix(in srgb, var(--cat-soft) 70%, rgba(251, 248, 242, 0.6))); }
+  .sheet .g3-face::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--c); opacity: 0.85; }
   .sheet .name { transition: letter-spacing 0.6s var(--ease); }
   .sheet:hover .name { letter-spacing: -0.02em; }
 
@@ -99,7 +101,7 @@ const groups = await byCategory();
   .arrow:active { translate: 0 1px; }
   .ticks { display: flex; gap: 6px; }
   .ticks span { width: 18px; height: 2px; border-radius: 2px; background: rgba(150, 138, 118, 0.35); transition: width 0.5s var(--ease), background 0.3s; }
-  .ticks span.on { width: 36px; background: var(--ink); }
+  .ticks span.on { width: 36px; background: var(--cat); }
   .count { min-width: 64px; text-align: center; }
   .head, .foot { display: flex; justify-content: space-between; width: 100%; font-size: 11px; color: var(--muted); }
   .sheet[aria-selected='true'] .head { color: var(--accent); }
