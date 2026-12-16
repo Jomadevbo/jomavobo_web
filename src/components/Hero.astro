@@ -25,10 +25,13 @@ const total = (await allProjects()).length;
     </div>
 
     <div class="word-box" data-drop>
-      <h1 class="word rise" style="--d:.2s">jomavobo</h1>
-      <div class="lens-clip" aria-hidden="true" data-clip>
-        <div class="word word-mag" data-mag>jomavobo</div>
+      <div class="aura" aria-hidden="true" data-aura>
+        <span style="--c:#c9774e;--w:46%;--x:4%;--y:-10%"></span>
+        <span style="--c:#e3b067;--w:34%;--x:30%;--y:20%"></span>
+        <span style="--c:#9db0a0;--w:38%;--x:52%;--y:-16%"></span>
+        <span style="--c:#5e78a8;--w:40%;--x:66%;--y:14%"></span>
       </div>
+      <h1 class="word" data-word>jomavobo</h1>
       <div class="drop" aria-hidden="true" data-glass></div>
       <span class="mono readout" aria-hidden="true" data-read></span>
     </div>
@@ -62,12 +65,17 @@ const total = (await allProjects()).length;
   .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
   .word-box { position: relative; cursor: none; touch-action: pan-y; }
   .word { margin: 0; font-size: clamp(76px, 19vw, 290px); line-height: 0.86; letter-spacing: -0.065em; font-weight: 600; white-space: nowrap; }
-  .lens-clip { position: absolute; inset: 0; pointer-events: none; clip-path: circle(0 at 0 0); }
-  .word-mag { color: var(--accent); transform: scale(1.3); }
-  .drop { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 50%; pointer-events: none; will-change: transform;
+  .word { position: relative; z-index: 1; transition: color 0.3s; }
+  .word:global(.pw-on) { color: transparent; }
+  .word-box :global(.pw-canvas) { position: absolute; z-index: 2; pointer-events: none; }
+  .aura { position: absolute; inset: -8% -4%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 2.4s var(--ease) 0.4s; }
+  .is-in .aura { opacity: 1; }
+  .aura span { position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 1.6; border-radius: 50%;
+    background: radial-gradient(closest-side, var(--c), transparent); opacity: 0.62; filter: blur(34px) saturate(1.15); mix-blend-mode: multiply; will-change: transform; }
+  .drop { position: absolute; z-index: 3; left: 0; top: 0; width: 0; height: 0; border-radius: 50%; pointer-events: none; will-change: transform;
     border: 1px solid rgba(255, 255, 255, 0.9); background: radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 30%);
     box-shadow: inset 0 -12px 26px rgba(120, 80, 40, 0.14), inset 0 8px 20px rgba(255, 255, 255, 0.6), 0 30px 50px -24px rgba(70, 50, 20, 0.45); }
-  .readout { position: absolute; left: 0; top: 0; color: var(--accent); white-space: nowrap; pointer-events: none; }
+  .readout { position: absolute; z-index: 3; left: 0; top: 0; color: var(--accent); white-space: nowrap; pointer-events: none; }
   .foot { margin-top: clamp(10px, 3.6vw, 56px); display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
   .foot p { margin: 0; font-size: 19px; line-height: 1.5; max-width: 34ch; color: var(--ink-soft); }
   .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -81,20 +89,32 @@ const total = (await allProjects()).length;
 
 <script>
   import { Spring2, Spring1, tickWhileVisible, trackPointer, reducedMotion } from '../scripts/motion';
+  import { particleWord } from '../scripts/particleWord';
 
   const root = document.querySelector<HTMLElement>('.hero')!;
   requestAnimationFrame(() => root.classList.add('is-in'));
 
   const box = root.querySelector<HTMLElement>('[data-drop]')!;
-  const clip = box.querySelector<HTMLElement>('[data-clip]')!;
-  const mag = box.querySelector<HTMLElement>('[data-mag]')!;
+  const word = box.querySelector<HTMLElement>('[data-word]')!;
   const glass = box.querySelector<HTMLElement>('[data-glass]')!;
   const read = box.querySelector<HTMLElement>('[data-read]')!;
+  const blobs = [...box.querySelectorAll<HTMLElement>('[data-aura] span')];
   const pointer = trackPointer(box);
+  const still = reducedMotion();
 
   const pos = new Spring2(box.offsetWidth * 0.3, box.offsetHeight * 0.5, 0.03, 0.86);
   const radius = new Spring1(0, 0.04, 0.82);
-  const still = reducedMotion();
+  const aura = new Spring2(0, 0, 0.02, 0.9);
+
+  // The word turns into particles once the display font is ready, so glyph shapes are right
+  let dots: ReturnType<typeof particleWord> | null = null;
+  const cs = getComputedStyle(word);
+  document.fonts.load(`${cs.fontWeight} 100px ${cs.fontFamily}`).catch(() => {}).then(() => {
+    dots = particleWord(word, box, { still });
+    dots.resample();
+    let timer = 0;
+    new ResizeObserver(() => { clearTimeout(timer); timer = window.setTimeout(() => dots!.resample(), 150); }).observe(box);
+  });
 
   tickWhileVisible(root, (t) => {
     const w = box.offsetWidth, h = box.offsetHeight;
@@ -102,17 +122,24 @@ const total = (await allProjects()).length;
     const tx = pointer.inside ? pointer.x : w * (0.5 + Math.sin(t * 0.3) * 0.34);
     const ty = pointer.inside ? pointer.y : h * (0.5 + Math.sin(t * 0.55) * 0.14);
     if (still) { pos.x = w * 0.62; pos.y = h * 0.5; } else pos.step(tx, ty);
-    const r = still ? size : radius.step(t < 0.9 ? 0 : size);
-    const R = Math.max(0, r);
+    const R = Math.max(0, still ? size : radius.step(t < 1.6 ? 0 : size));
     const sp = Math.min(pos.speed / 60, 0.15);
     const ang = Math.atan2(pos.vy, pos.vx);
-    const x = pos.x.toFixed(1), y = pos.y.toFixed(1);
 
-    clip.style.clipPath = `circle(${R.toFixed(1)}px at ${x}px ${y}px)`;
-    mag.style.transformOrigin = `${x}px ${y}px`;
     glass.style.width = glass.style.height = `${(R * 2).toFixed(1)}px`;
     glass.style.transform = `translate(${(pos.x - R).toFixed(1)}px, ${(pos.y - R).toFixed(1)}px) rotate(${ang}rad) scale(${1 + sp}, ${1 - sp * 0.5})`;
+
+    const disp = dots ? dots.frame(t, still ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }) : 0;
     read.style.transform = `translate(${(pos.x + R + 14).toFixed(1)}px, ${(pos.y - 6).toFixed(1)}px)`;
-    read.textContent = `X ${String(Math.round(pos.x)).padStart(4, '0')}  MAG 1.30`;
+    read.textContent = `X ${String(Math.round(pos.x)).padStart(4, '0')}  PTS ${dots?.count ?? 0}  DSP ${disp.toFixed(2)}`;
+
+    // The colour field drifts on its own and leans toward the droplet
+    aura.step((pos.x / w - 0.5) * 60, (pos.y / h - 0.5) * 30);
+    blobs.forEach((b, i) => {
+      const a = t * (0.16 + i * 0.03) + i * 1.7;
+      const bx = still ? 0 : Math.sin(a) * 40 + aura.x * (0.5 + i * 0.25);
+      const by = still ? 0 : Math.cos(a * 1.3) * 22 + aura.y * (0.4 + i * 0.2);
+      b.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px) scale(${(1 + Math.sin(a * 0.7) * 0.08).toFixed(3)})`;
+    });
   });
 </script>

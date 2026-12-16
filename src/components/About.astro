@@ -24,7 +24,8 @@ const stats = [
     </div>
   ))}
   <div class="stage">
-    <article class="glass slab rise" style="--d:.3s" data-slab>
+    <article class="slab rise" style="--d:.3s" data-slab>
+      <div class="g3-face glass">
       <div class="sheen" aria-hidden="true" data-sheen></div>
       <div class="content">
         <div class="mono meta"><span>Osnabrück, DE</span><span>Tools, games, mods</span></div>
@@ -34,6 +35,7 @@ const stats = [
         <dl class="stats">
           {stats.map((s) => (<div><dt class="mono">{s.label}</dt><dd>{s.n}</dd></div>))}
         </dl>
+      </div>
       </div>
     </article>
   </div>
@@ -50,7 +52,8 @@ const stats = [
   .r1 { inset: -14%; border: 1px solid rgba(150, 138, 118, 0.35); }
   .r2 { inset: -28%; border: 1px dashed rgba(150, 138, 118, 0.25); }
   .stage { perspective: 1400px; width: min(820px, 100%); position: relative; z-index: 2; }
-  .slab { position: relative; border-radius: 28px; padding: clamp(28px, 5.5vw, 68px); overflow: hidden; will-change: transform; }
+  .slab { position: relative; border-radius: 28px; }
+  .slab .g3-face { padding: clamp(28px, 5.5vw, 68px); overflow: hidden; }
   .sheen { position: absolute; inset: 0; pointer-events: none; }
   .content { position: relative; display: flex; flex-direction: column; gap: 24px; }
   .meta { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
@@ -66,6 +69,7 @@ const stats = [
 
 <script>
   import { Spring2, tickWhileVisible, trackPointer, whenVisible, reducedMotion } from '../scripts/motion';
+  import { glass3d } from '../scripts/glass3d';
 
   const root = document.querySelector<HTMLElement>('[data-about]')!;
   const slab = root.querySelector<HTMLElement>('[data-slab]')!;
@@ -73,12 +77,13 @@ const stats = [
   const orbs = [...root.querySelectorAll<HTMLElement>('.orb')];
   const pointer = trackPointer(root);
   const s = new Spring2(0, 0, 0.02, 0.9);
+  const glass = glass3d(slab, { depth: 24, tilt: 4, lift: 18 });
   const still = reducedMotion();
 
   whenVisible(root, () => root.classList.add('is-in'));
   tickWhileVisible(root, (t) => {
     if (!still) s.step(pointer.inside ? pointer.nx : Math.sin(t * 0.3) * 0.35, pointer.inside ? pointer.ny : Math.cos(t * 0.24) * 0.25);
-    slab.style.transform = `rotateX(${(-s.y * 3.5).toFixed(2)}deg) rotateY(${(s.x * 4.5).toFixed(2)}deg)`;
+    glass.update('', s.x * 5, -s.y * 4);
     sheen.style.background = `radial-gradient(700px circle at ${(50 + s.x * 40).toFixed(1)}% ${(35 + s.y * 40).toFixed(1)}%, rgba(255,255,255,.38), rgba(255,255,255,0) 55%)`;
     orbs.forEach((o, i) => {
       const z = Number(o.dataset.z);

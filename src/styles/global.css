@@ -55,3 +55,24 @@ img, svg { display: block; }
   .rise { opacity: 1; translate: none; transition: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Shared 3D glass, driven by src/scripts/glass3d.ts */
+.g3 { transform-style: preserve-3d; will-change: transform; --h: 0; --gx: 50%; --gy: 30%; --ga: 0deg; --sx: 0px; --sy: 14px; }
+.g3-body { position: absolute; inset: 0; border-radius: inherit; transform-style: preserve-3d; pointer-events: none; }
+.g3-layer { position: absolute; inset: 0; border-radius: inherit; transform: translateZ(var(--z));
+  border: 1px solid rgba(255, 255, 255, calc(0.85 - var(--t) * 0.45));
+  background: none; }
+.g3-layer:last-child { border-color: rgba(170, 150, 120, 0.4); background: linear-gradient(150deg, rgba(255, 255, 255, 0.1), rgba(210, 190, 160, 0.08)); }
+.g3-shadow { position: absolute; inset: 8% 6% 2%; border-radius: inherit; background: rgba(70, 48, 20, 0.34); filter: blur(26px);
+  transform: translateZ(calc(var(--depth) * -1 - 24px)) translate(var(--sx), var(--sy)); opacity: calc(0.55 + var(--h) * 0.25); }
+.g3 > .g3-face { position: relative; height: 100%; border-radius: inherit; transform: translateZ(0.5px);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(120, 90, 50, 0.14); }
+.g3-fx { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; }
+.g3-glare { position: absolute; inset: 0;
+  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255, 255, 255, calc(0.14 + var(--h) * 0.22)), rgba(255, 255, 255, 0) 42%),
+    linear-gradient(112deg, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, calc(0.06 + var(--h) * 0.3)) 50%, rgba(255, 255, 255, 0) 58%)
+    calc(100% - var(--gx)) 0 / 260% 100% no-repeat; }
+.g3-rim { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; opacity: calc(var(--h) * 0.85);
+  background: conic-gradient(from var(--ga), #ff8a5c, #ffd36e, #8de0a6, #7cc4ff, #c89bff, #ff8a5c);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
