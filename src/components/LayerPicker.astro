@@ -6,14 +6,14 @@ const groups = await byCategory();
 <section class="picker" id="projects" data-picker>
   <div class="ruler" aria-hidden="true"></div>
   <div class="arc" aria-hidden="true"></div>
-  <div class="mono label"><span>03 / Projects</span><span>{CATEGORIES.length} layers</span></div>
+  <div class="mono label"><span>Projects</span><span>{CATEGORIES.length} layers</span></div>
 
   <div class="split">
     <div class="copy">
       <h2>Pick a layer.</h2>
       {CATEGORIES.map((c, i) => (
         <div class="panel" data-panel={c} hidden>
-          <div class="mono kicker"><span class="dot"></span>0{i + 1} / {CATEGORY_INFO[c].name}</div>
+          <div class="mono kicker">{CATEGORY_INFO[c].name}</div>
           <p>{CATEGORY_INFO[c].desc}</p>
           <ul class="chips">{groups[c].map((p) => <li class="mono">{p.data.title}</li>)}</ul>
           <a class="btn btn-ink" href="#shelf">Open the {CATEGORY_INFO[c].name} shelf
@@ -45,7 +45,6 @@ const groups = await byCategory();
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
       <div class="ticks" aria-hidden="true">{CATEGORIES.map((c) => <span data-tick={c}></span>)}</div>
-      <span class="mono count" data-count>01 / 0{CATEGORIES.length}</span>
       <button type="button" class="arrow" data-step="1" aria-label="Next layer">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
@@ -72,7 +71,6 @@ const groups = await byCategory();
   .panel[hidden] { display: none; }
   @keyframes swap { from { opacity: 0; translate: 0 12px; } }
   .kicker { display: flex; align-items: center; gap: 12px; color: var(--accent); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cat); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cat) 22%, transparent); }
   .panel p { margin: 0; font-size: 19px; line-height: 1.55; color: var(--ink-soft); max-width: 38ch; }
   .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .chips li { padding: 7px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--cat) 35%, transparent); background: color-mix(in srgb, var(--cat-soft) 35%, transparent); color: var(--ink-soft); text-transform: none; font-size: 13px; }
@@ -105,7 +103,6 @@ const groups = await byCategory();
   .ticks { display: flex; gap: 6px; }
   .ticks span { width: 18px; height: 2px; border-radius: 2px; background: rgba(150, 138, 118, 0.35); transition: width 0.5s var(--ease), background 0.3s; }
   .ticks span.on { width: 36px; background: var(--cat); }
-  .count { min-width: 64px; text-align: center; }
   .head, .foot { display: flex; justify-content: space-between; width: 100%; font-size: 11px; color: var(--muted); }
   .sheet[aria-selected='true'] .head { color: var(--accent); }
   .body { display: flex; flex-direction: column; gap: 10px; width: 100%; }
@@ -127,7 +124,6 @@ const groups = await byCategory();
   const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
   const blobs = [...root.querySelectorAll<HTMLElement>('[data-blob]')];
   const ticks = [...root.querySelectorAll<HTMLElement>('[data-tick]')];
-  const count = root.querySelector<HTMLElement>('[data-count]')!;
   const ids = sheets.map((b) => b.dataset.sheet as CategoryId);
   const n = sheets.length;
   const pointer = trackPointer(stack);
@@ -146,7 +142,6 @@ const groups = await byCategory();
     sheets.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sheet === c)));
     panels.forEach((p) => { p.hidden = p.dataset.panel !== c; });
     ticks.forEach((t) => t.classList.toggle('on', t.dataset.tick === c));
-    count.textContent = `0${i + 1} / 0${n}`;
   });
 
   // Drag to spin, release snaps to the nearest card. A drag never counts as a click.

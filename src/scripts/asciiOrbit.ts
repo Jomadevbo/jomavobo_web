@@ -339,7 +339,7 @@ export function asciiOrbit(host: HTMLElement, bodies: Body[], total: number, opt
     ctx.textBaseline = 'middle';
     bodies.forEach((b, i) => {
       const s = screen[i];
-      const text = `${b.name.toUpperCase()} ${String(b.count).padStart(2, '0')}`;
+      const text = `${b.name.toUpperCase()} ${b.count}`;
       const tw = ctx.measureText(text).width;
       // Centred above the planet (above its ring or moon), kept inside the panel
       const above = s.r * (i === ringOf ? 1.05 : i === moonOf ? 1.5 : 1.15) + lf * 1.1;

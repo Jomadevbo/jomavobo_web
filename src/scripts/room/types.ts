@@ -22,6 +22,7 @@ export interface ShelfProject {
   t: number;
   h: number;
   releases: ShelfRelease[];
+  shots: { src: string; caption?: string }[];
   log: { date: string; title: string }[];
 }
 

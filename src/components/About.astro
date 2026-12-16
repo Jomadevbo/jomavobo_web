@@ -42,7 +42,7 @@ const fmt = (d: Date | string) => new Date(d).toLocaleDateString('en-GB', { day:
 const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
 ---
 <section class="about" data-about>
-  <div class="mono label"><span>02 / About</span><span>Layered, not flat</span></div>
+  <div class="mono label"><span>About</span><span>Layered, not flat</span></div>
 
   <div class="wrap">
     <div class="stage">
@@ -59,7 +59,6 @@ const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
             </dl>
             {latest && (
               <a class="latest mono" href={`#shelf`} data-latest={latest.p.data.category}>
-                <span class="pulse" aria-hidden="true"></span>
                 <span>Latest</span>
                 <strong>{latest.p.data.title} {latest.r!.version}</strong>
                 <span class="when">{fmt(latest.r!.date)}</span>
@@ -123,9 +122,6 @@ const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
   .latest:hover { transform: translateY(-2px); background: #fff; }
   .latest strong { font-weight: 500; }
   .latest .when { color: var(--muted); }
-  .pulse { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--cat); }
-  .pulse::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--cat); animation: ping 2.2s var(--ease) infinite; }
-  @keyframes ping { from { transform: scale(1); opacity: 0.7; } to { transform: scale(3.2); opacity: 0; } }
 
   /* ASCII orbit in a dark terminal panel */
   .term { position: relative; width: 100%; max-width: 900px; justify-self: center; border-radius: 22px; overflow: hidden; background: radial-gradient(120% 90% at 50% 45%, #221c17, #13100d 70%);
@@ -150,7 +146,7 @@ const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
   .band-set span { font-size: 13px; letter-spacing: 0.04em; color: var(--ink-soft); white-space: nowrap; }
   .band-set i { width: 5px; height: 5px; border-radius: 1px; background: var(--cat); opacity: 0.7; rotate: 45deg; }
   @keyframes run { to { transform: translateX(-50%); } }
-  @media (prefers-reduced-motion: reduce) { .band-track, .pulse::after, .core-ball::after { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .band-track { animation: none; } }
 
   @media (max-width: 640px) {
     .about { min-height: 0; padding-top: 96px; }

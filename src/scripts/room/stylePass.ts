@@ -11,6 +11,9 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
  */
 export type LookName = 'ink' | 'photo';
 
+/** Layer for objects that must not get ink outlines (glow sprites, light washes, glass) */
+export const NO_INK = 2;
+
 type Look = { lines: number; hatch: number; bands: number; tint: number; paper: number; vignette: number };
 export const LOOKS: Record<LookName, Look> = {
   ink: { lines: 0.82, hatch: 0.3, bands: 0.35, tint: 1, paper: 1, vignette: 1 },
@@ -96,8 +99,8 @@ const shader = {
       c = mix(c, c * light * 1.02, tint * 0.5 * smoothstep(0.6, 1.0, lum));
 
       // Hatching: one direction in shade, crossed in deep shade. The room is bright, so thresholds sit high
-      float h = (1.0 - smoothstep(0.78, 0.86, lum)) * strokes(css, normalize(vec2(1.0, 1.0)), 5.0, 1.0)
-              + (1.0 - smoothstep(0.5, 0.62, lum)) * strokes(css, normalize(vec2(1.0, -1.0)), 5.0, 1.0);
+      float h = (1.0 - smoothstep(0.5, 0.6, lum)) * strokes(css, normalize(vec2(1.0, 1.0)), 5.0, 1.0)
+              + (1.0 - smoothstep(0.26, 0.36, lum)) * strokes(css, normalize(vec2(1.0, -1.0)), 5.0, 1.0);
       float k = 1.0 - calm;
       c = mix(c, ink, clamp(h, 0.0, 1.0) * hatch * k);
       c = mix(c, ink, edge * lines * mix(0.35, 1.0, k));
@@ -170,7 +173,10 @@ export class StylePass extends Pass {
       renderer.setClearColor(0x8080ff, 1);
       renderer.setRenderTarget(this.prepass);
       renderer.clear();
+      // Glows and see-through things have no outline: they live on the NO_INK layer, which the prepass skips
+      this.camera.layers.disable(NO_INK);
       renderer.render(this.scene, this.camera);
+      this.camera.layers.enable(NO_INK);
       this.scene.background = bg;
       this.scene.overrideMaterial = override;
       renderer.shadowMap.autoUpdate = auto;

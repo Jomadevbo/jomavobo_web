@@ -2,8 +2,9 @@ import { reducedMotion } from './motion';
 
 /**
  * Page sections as a vertical carousel of rounded cards. The card in focus (the one under the
- * middle of the screen) is full size and on top; its neighbours shrink, dim and tuck in toward it,
- * so the focused card overlaps them. A card taller than the screen stays in focus for as long as
+ * middle of the screen) is full size; its neighbours shrink and dim. The stacking order never
+ * changes: a later card always lies on top of an earlier one, and only the card that was scrolled
+ * past tucks in under its successor. With a fixed order nothing swaps layers mid transition. A card taller than the screen stays in focus for as long as
  * any part of its body fills the middle, so it never shrinks while being read.
  * Layout stays untouched (transforms only), so anchors and scrollIntoView keep working.
  */
@@ -36,10 +37,10 @@ export function startDeck(sections: HTMLElement[]) {
       const d = mid < a ? (a - mid) / vh : mid > b ? -(mid - b) / vh : 0;
       const e = ease(Math.min(1, Math.abs(d) * 1.25));
       const scale = 1 - e * (narrow ? 0.06 : 0.11);
-      // Neighbours slide toward the focused card so it covers their edge
-      const pull = -Math.sign(d) * e * vh * (narrow ? 0.03 : 0.07);
+      // Only a card above the focus slides down, under the card that follows it
+      const pull = d < 0 ? e * vh * (narrow ? 0.03 : 0.07) : 0;
       s.style.transform = e > 0.001 ? `translate3d(0, ${pull.toFixed(1)}px, 0) scale(${scale.toFixed(4)})` : '';
-      s.style.zIndex = String(100 - Math.round(Math.abs(d) * 20));
+      s.style.zIndex = String(10 + i);
       dims[i].style.opacity = (e * 0.34).toFixed(3);
       // Well out of focus and mostly off screen: pause its animation loops
       if (Math.abs(d) > 1.1) s.dataset.covered = '1'; else delete s.dataset.covered;

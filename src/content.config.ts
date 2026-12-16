@@ -29,6 +29,9 @@ const projects = defineCollection({
     // Shelf order inside the category, low first
     order: z.number().default(100),
     stack: z.array(z.string()).default([]),
+    // Screenshots for the open book: a path under public/ (e.g. /shots/enchcrack/1.png) or a URL.
+    // The first one is the large picture on the title spread.
+    screenshots: z.array(z.object({ src: z.string(), caption: z.string().optional() })).default([]),
     releases: z.array(release).default([]),
     draft: z.boolean().default(false)
   })

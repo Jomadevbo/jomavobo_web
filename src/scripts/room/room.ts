@@ -8,18 +8,22 @@ import { N8AOPass } from 'n8ao';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CATEGORY_COLORS } from '../../lib/categories';
 import { settings } from '../settings';
-import { StylePass, LOOKS, type LookName } from './stylePass';
+import { StylePass, LOOKS, NO_INK, type LookName } from './stylePass';
 import { Spring1, tickWhileVisible, reducedMotion } from '../motion';
 import { Book, BOOK_DEPTH, type Spread, type PageTex } from './book';
 import { renderPage, renderLabel, PAGE_W, PAGE_H, type PageSpec } from './pageRenderer';
 import type { FigureKind } from './illustrations';
 import type { ShelfData, ShelfProject } from './types';
 import { surfaceMaps, HEIGHTS, windowCookie, woodMaps, type SurfaceMaps } from './textures';
+import { createMonitor } from './terminal';
+import { dressShelf, dressSideboard, fairyLights } from './props';
 import { objectEvents, createObject, specOf, type RoomObjectSpec } from './objects';
 
-export interface RoomState { project: ShelfProject | null; spread: number; count: number }
+/** ready: the book is open and the camera has arrived, the flat reader can take over */
+export interface RoomState { project: ShelfProject | null; spread: number; count: number; ready: boolean }
 
-const BG = '#f3f2ef';
+// Evening room: warm low sun, darker plaster, oak and amber LED strips
+const BG = '#1c1612';
 const SHELF_W = 0.98;
 const SHELF_D = 0.235;
 const SHELF_T = 0.03;
@@ -73,18 +77,25 @@ async function buildSpreads(p: ShelfProject, renderer: THREE.WebGLRenderer): Pro
 
   return [
     {
+      // Same layout as the flat reader's first spread, so the hand over does not jump
       left: page({ side: 'left', head: p.categoryName, folio: 1, blocks: [
-        { k: 'figure', kind, seed: p.id, h: 600, caption: `Fig. 1  ${p.title}` },
+        { k: 'space', h: 40 },
         { k: 'display', text: p.title },
         { k: 'lede', text: p.summary }
       ] }),
-      right: page({ side: 'right', head: 'Overview', folio: 2, blocks: [
-        { k: 'heading', text: 'Overview' },
-        { k: 'body', text: p.body || p.summary, dropcap: true },
-        { k: 'space', h: 20 },
-        { k: 'specs', items: specs },
-        ...(p.url ? [{ k: 'button' as const, label: 'Open in browser', href: p.url }] : [])
+      right: page({ side: 'right', head: ' ', folio: 2, blocks: [
+        { k: 'space', h: 120 },
+        { k: 'figure', kind, seed: p.id + '0', h: 700, caption: p.shots[0]?.caption ?? (p.shots.length ? '' : 'Screenshots coming soon') }
       ] })
+    },
+    {
+      left: page({ side: 'left', head: p.title, folio: 3, blocks: [
+        { k: 'heading', text: 'Overview' },
+        { k: 'body', text: p.body || p.summary },
+        { k: 'space', h: 20 },
+        { k: 'specs', items: specs }
+      ] }),
+      right: page({ side: 'right', head: 'Screens', folio: 4, blocks: [{ k: 'figure', kind, seed: p.id + '99', h: 700, caption: '' }] })
     },
     {
       left: page({ side: 'left', head: p.title, folio: 3, blocks: [
@@ -147,7 +158,7 @@ function buildArchitecture(scene: THREE.Scene, wallMat: THREE.Material, lacquer:
   floor.position.set(0.5, FLOOR_Y, 3.8);
 
   // Skirting along the back wall
-  const white = new THREE.MeshPhysicalMaterial({ color: '#fbfaf7', roughness: 1, roughnessMap: lacquer.roughness, normalMap: lacquer.normal, normalScale: new THREE.Vector2(0.1, 0.1), clearcoat: 0.4, clearcoatRoughness: 0.2 });
+  const white = new THREE.MeshPhysicalMaterial({ color: '#e6dccd', roughness: 1, roughnessMap: lacquer.roughness, normalMap: lacquer.normal, normalScale: new THREE.Vector2(0.1, 0.1), clearcoat: 0.4, clearcoatRoughness: 0.2 });
   add(new THREE.Mesh(new THREE.BoxGeometry(6, 0.08, 0.015), white)).position.set(1.6, FLOOR_Y + 0.04, WALL_Z + 0.0075);
 
   // Side wall with a tall window opening, built as four blocks around the hole
@@ -178,13 +189,14 @@ function buildArchitecture(scene: THREE.Scene, wallMat: THREE.Material, lacquer:
 
   // Sideboard under the shelves: white body, two drawers, oak top, recessed plinth
   const SB_W = 1.2, SB_D = 0.42, SB_H = SIDEBOARD_TOP - FLOOR_Y, z = WALL_Z + SB_D / 2;
-  const body = add(new THREE.Mesh(new RoundedBoxGeometry(SB_W, SB_H - 0.1, SB_D, 3, 0.006), white));
+  const charcoal = new THREE.MeshPhysicalMaterial({ color: '#2b2622', roughness: 0.75, clearcoat: 0.3, clearcoatRoughness: 0.35 });
+  const body = add(new THREE.Mesh(new RoundedBoxGeometry(SB_W, SB_H - 0.1, SB_D, 3, 0.006), charcoal));
   body.position.set(0.1, FLOOR_Y + 0.1 + (SB_H - 0.1) / 2 - 0.02, z);
-  add(new THREE.Mesh(new THREE.BoxGeometry(SB_W - 0.1, 0.08, SB_D - 0.06), new THREE.MeshStandardMaterial({ color: '#d9d4cb', roughness: 0.8 }))).position.set(0.1, FLOOR_Y + 0.04, z - 0.02);
+  add(new THREE.Mesh(new THREE.BoxGeometry(SB_W - 0.1, 0.08, SB_D - 0.06), new THREE.MeshStandardMaterial({ color: '#171411', roughness: 0.8 }))).position.set(0.1, FLOOR_Y + 0.04, z - 0.02);
   const top = add(new THREE.Mesh(new RoundedBoxGeometry(SB_W + 0.02, 0.028, SB_D + 0.02, 3, 0.004), new THREE.MeshStandardMaterial({ ...floorMaps(1.2, 0.4), roughness: 1, normalScale: new THREE.Vector2(0.25, 0.25) })));
   top.position.set(0.1, SIDEBOARD_TOP - 0.014, z);
   // Drawer gaps and recessed grips
-  const gap = new THREE.MeshStandardMaterial({ color: '#b9b2a6', roughness: 0.9 });
+  const gap = new THREE.MeshStandardMaterial({ color: '#141210', roughness: 0.9 });
   const front = z + SB_D / 2 + 0.0008;
   const bodyMid = FLOOR_Y + 0.08 + (SB_H - 0.1) / 2;
   add(new THREE.Mesh(new THREE.PlaneGeometry(0.003, SB_H - 0.14), gap), false).position.set(0.1, bodyMid, front);
@@ -221,11 +233,11 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   scene.background = new THREE.Color(BG);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.34;
+  scene.environmentIntensity = 0.2;
 
   const hq = innerWidth >= 700;
   // Daylight fill from the same side as the sun, without shadows
-  const key = new THREE.DirectionalLight('#fffaf2', 0.7);
+  const key = new THREE.DirectionalLight('#ffd8ae', 0.42);
   key.position.set(-1.3, 2.7, 4.4);
   scene.add(key, key.target);
 
@@ -233,7 +245,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   // mullions are real geometry, so their shadows land exactly. The cone follows the shelf in view
   // so the shadow map stays dense.
   const SUN_DIR = new THREE.Vector3(-1.5, 1.35, 2.2).normalize();
-  const sun = new THREE.SpotLight('#fff8ee', 4.2, 0, 0.27, 0.04, 0);
+  const sun = new THREE.SpotLight('#ffc48a', 3.8, 0, 0.27, 0.04, 0);
   sun.map = windowCookie();
   sun.castShadow = true;
   sun.shadow.mapSize.set(hq ? 4096 : 2048, hq ? 4096 : 2048);
@@ -244,7 +256,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   sun.shadow.radius = 1.2;
   scene.add(sun, sun.target);
   const sunAim = new Spring3(new THREE.Vector3(0, TOP_Y + 0.1, -0.05), 0.03, 0.82);
-  const fill = new THREE.HemisphereLight('#ffffff', '#e3e0da', 0.24);
+  const fill = new THREE.HemisphereLight('#ffe6cc', '#2e241c', 0.16);
   scene.add(fill);
 
   // Room: white wall and floor
@@ -258,11 +270,12 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   paperSurf.normal.repeat.set(3, 3); paperSurf.roughness.repeat.set(3, 3);
   const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, roughnessMap: plaster.roughness, normalMap: plaster.normal, normalScale: new THREE.Vector2(0.12, 0.12) });
   // The plaster takes a light wash of the selected category's colour
-  const wallTarget = new THREE.Color('#ffffff');
+  const WALL = '#a08a74';
+  const wallTarget = new THREE.Color(WALL);
   const setWallTint = (id: string) => {
     const c = CATEGORY_COLORS[id as keyof typeof CATEGORY_COLORS];
-    wallTarget.set('#ffffff');
-    if (c) wallTarget.lerp(new THREE.Color(c.soft), 0.95);
+    wallTarget.set(WALL);
+    if (c) wallTarget.lerp(new THREE.Color(c.soft), 0.16);
   };
   setWallTint(data.categories[0]?.id ?? 'tools');
   wallMat.color.copy(wallTarget);
@@ -272,7 +285,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   scene.add(wall);
   buildArchitecture(scene, wallMat, lacquer);
   // Panel seams on the wall, the only trim in the room
-  const seamMat = new THREE.MeshBasicMaterial({ color: '#e2ddd4' });
+  const seamMat = new THREE.MeshBasicMaterial({ color: '#7d6a58' });
   for (const x of [-0.9, 0.9]) {
     const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.003, 8), seamMat);
     seam.position.set(x, 1, WALL_Z + 0.0005);
@@ -280,7 +293,20 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   }
 
   // Shelves, one per category, all on the same wall
-  const shelfMat = new THREE.MeshPhysicalMaterial({ color: '#fbfaf7', roughness: 1, roughnessMap: lacquer.roughness, normalMap: lacquer.normal, normalScale: new THREE.Vector2(0.12, 0.12), clearcoat: 0.5, clearcoatRoughness: 0.18 });
+  // Oak shelves with an oiled sheen
+  const oak = woodMaps();
+  const shelfMat = new THREE.MeshPhysicalMaterial({ map: oak.map, normalMap: oak.normal, roughnessMap: oak.roughness, roughness: 1, color: '#d8b48e', normalScale: new THREE.Vector2(0.3, 0.3), clearcoat: 0.25, clearcoatRoughness: 0.4 });
+  // Amber LED strip under every shelf, washing the wall and the books below
+  const ledMat = new THREE.MeshBasicMaterial({ color: '#ffc98a', toneMapped: false });
+  const washTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(128, 0, 4, 128, 0, 150);
+    grad.addColorStop(0, 'rgba(255, 190, 120, 0.9)'); grad.addColorStop(0.35, 'rgba(255, 160, 90, 0.35)'); grad.addColorStop(1, 'rgba(255, 150, 80, 0)');
+    g.save(); g.scale(1, 0.85); g.fillStyle = grad; g.fillRect(0, 0, 256, 151); g.restore();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const washMat = new THREE.MeshBasicMaterial({ map: washTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55, toneMapped: false });
   const shelfY = data.categories.map((_, i) => TOP_Y - i * SHELF_GAP);
   const paperMat = new THREE.MeshStandardMaterial({ color: '#fbf8f2', roughness: 1, roughnessMap: paperSurf.roughness, normalMap: paperSurf.normal, normalScale: new THREE.Vector2(0.25, 0.25) });
   const edgeTex = edgeTexture();
@@ -293,8 +319,18 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     plank.position.set(0, y, WALL_Z + SHELF_D / 2);
     plank.castShadow = plank.receiveShadow = true;
     scene.add(plank);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(SHELF_W - 0.06, 0.003, 0.008), ledMat);
+    strip.position.set(0, y - SHELF_T / 2 - 0.0016, WALL_Z + SHELF_D - 0.03);
+    scene.add(strip);
+    const wash = new THREE.Mesh(new THREE.PlaneGeometry(SHELF_W * 1.5, 0.5), washMat);
+    wash.position.set(0, y - SHELF_T / 2 - 0.25, WALL_Z + 0.002);
+    wash.layers.set(NO_INK);
+    scene.add(wash);
+    const led = new THREE.PointLight('#ffb36e', 0.09, 0.9, 2);
+    led.position.set(0, y - SHELF_T / 2 - 0.03, WALL_Z + SHELF_D - 0.05);
+    scene.add(led);
 
-    const lc = renderLabel(`${String(i + 1).padStart(2, '0')} / ${cat.name}`, 512, 64);
+    const lc = renderLabel(cat.name, 512, 64);
     const label = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.03), new THREE.MeshBasicMaterial({ map: canvasTex(lc, renderer), transparent: true, toneMapped: false }));
     label.position.set(-SHELF_W / 2 + 0.135, y - 0.001, WALL_Z + SHELF_D + 0.0006);
     scene.add(label);
@@ -313,9 +349,19 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     }
 
     decoSpots.push(new THREE.Vector3(x + 0.2, y + SHELF_T / 2, WALL_Z + SHELF_D / 2));
+    // Lived-in clutter around the books, and fairy lights along the wall above
+    scene.add(dressShelf(i, y + SHELF_T / 2, WALL_Z + SHELF_D / 2, WALL_Z + SHELF_D, WALL_Z, -rowW / 2 - 0.08, x, SHELF_W / 2));
+    scene.add(fairyLights(-0.62, 0.62, y + 0.43, WALL_Z + 0.004, 0.06, 3, i + 1));
   });
 
   const hitList = books.flatMap((b) => b.hitMeshes);
+
+  // Monitor on the sideboard, the techy half of the room
+  const monitor = createMonitor(data.projects);
+  monitor.group.position.set(-0.24, SIDEBOARD_TOP, WALL_Z + 0.31);
+  monitor.group.rotation.y = 0.22;
+  scene.add(monitor.group);
+  scene.add(dressSideboard(SIDEBOARD_TOP, WALL_Z));
 
   // Placed objects: one system for built-in decoration and uploaded models
   const objects = new THREE.Group();
@@ -332,6 +378,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
 
   // Camera rig
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
+  camera.layers.enable(NO_INK);
   const camPos = new THREE.Vector3(0, TOP_Y + 0.2, 2);
   const camLook = new THREE.Vector3(0, TOP_Y + 0.15, 0);
   const posSpring = new Spring3(camPos, 0.035, 0.8);
@@ -397,12 +444,15 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   function targets(outPos: THREE.Vector3, outLook: THREE.Vector3) {
     if (open) {
       const c = new THREE.Vector3(open.presentPos.x - BOOK_DEPTH / 2, open.presentPos.y, open.presentPos.z);
-      const dw = (BOOK_DEPTH * 2 * (camera.aspect < 0.8 ? 1.12 : 1.2)) / 2 / (tanHalf() * camera.aspect);
-      const dh = (open.h * 1.3) / 2 / tanHalf();
-      const dist = Math.max(dw, dh) + 0.04;
-      // Look slightly above the book so it sits below the section header
-      outLook.set(c.x, c.y + open.h * 0.08, c.z);
-      outPos.set(c.x, c.y + open.h * 0.08 + dist * 0.16, c.z + dist);
+      // While it comes out the book sits below the header; once open the camera flies in until
+      // the spread fills the stage, which is where the flat reader takes over
+      const near = open.isOpen;
+      const dw = (BOOK_DEPTH * 2 * (camera.aspect < 0.8 ? 1.12 : near ? 1.02 : 1.2)) / 2 / (tanHalf() * camera.aspect);
+      const dh = (open.h * (near ? 1.04 : 1.3)) / 2 / tanHalf();
+      const dist = Math.max(dw, dh) + (near ? 0 : 0.04);
+      const lift = near ? 0 : open.h * 0.08;
+      outLook.set(c.x, c.y + lift, c.z);
+      outPos.set(c.x, c.y + lift + dist * (near ? 0.04 : 0.16), c.z + dist);
       return;
     }
     const y = shelfY[active] + (camera.aspect < 0.8 ? 0.27 : 0.15);
@@ -417,14 +467,16 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     outPos.set(panX + px + Math.sin(yaw) * r, y + 0.26 + py + Math.sin(pitch) * r, Math.cos(yaw) * Math.cos(pitch) * r);
   }
 
+  let readerReady = false;
   function emit() {
-    onState({ project: open?.project ?? null, spread: open?.spread ?? 0, count: open?.spreadCount ?? 0 });
+    onState({ project: open?.project ?? null, spread: open?.spread ?? 0, count: open?.spreadCount ?? 0, ready: readerReady });
   }
 
   async function openBook(b: Book) {
     if (open === b) return;
     if (open) closeBook();
     open = b;
+    readerReady = false;
     b.hoverTarget = 0;
     const y = shelfY[active];
     b.presentPos.set(camLook.x + BOOK_DEPTH / 2, y + 0.2, 0.34);
@@ -441,6 +493,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     const b = open;
     setTimeout(() => { if (open !== b) b.presentTarget = 0; }, 450);
     open = null;
+    readerReady = false;
     emit();
   }
 
@@ -537,6 +590,8 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       for (let i = 0; i < steps; i++) { posSpring.step(camPos, tmpPos); lookSpring.step(camLook, tmpLook); }
       camera.position.copy(tmpPos);
       camera.lookAt(tmpLook);
+      const arrived = !!open && open.isOpen && tmpPos.distanceTo(camPos) < 0.03;
+      if (arrived && !readerReady) { readerReady = true; emit(); }
     }
     // Wall colour eases toward the selected category's tint
     const before = wallMat.color.getHex();
@@ -559,7 +614,10 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     lastCam.copy(camera.position);
     lastLook.copy(tmpLook);
     if (sunMoving || booksMoving || editing) renderer.shadowMap.needsUpdate = true;
+    // The monitor only asks for a frame when its screen changes and the reader is not covering the room
+    const screenChanged = !readerReady && monitor.tick(timer.getElapsed());
     if (camMoving || sunMoving || booksMoving || styleMoving || wallChanged || editing) invalidate(4);
+    else if (screenChanged) invalidate(1);
     if (dirty <= 0 || !ready) { frames = 0; return; }
     dirty--;
     composer.render();

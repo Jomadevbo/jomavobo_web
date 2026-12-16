@@ -9,13 +9,27 @@ export const PAGE_H = 2080;
 
 const SANS = '"Inter Tight Variable", "Inter Tight", system-ui, sans-serif';
 const MONO = '"IBM Plex Mono", ui-monospace, monospace';
-const SERIF = '"Newsreader Variable", Newsreader, Georgia, serif';
-const DISPLAY = '"Instrument Serif", "Newsreader Variable", Georgia, serif';
-const INK = '#17150f';
-const SOFT = '#4a4339';
-const MUTED = '#6c6457';
-const HAIR = 'rgba(23, 21, 15, 0.14)';
-const ACCENT = '#b4532a';
+// Pages use the site's own type and palette (Inter Tight, Plex Mono, cream), with a darker ink
+// than on screen: the page is seen lit and at an angle, so it needs the extra contrast
+const SERIF = SANS;
+const DISPLAY = SANS;
+const INK = '#12100c';
+const SOFT = '#36302a';
+const MUTED = '#5a5246';
+const HAIR = 'rgba(18, 16, 12, 0.2)';
+const ACCENT = '#a8471f';
+
+/** Accent dark enough to read on cream: light colours are pulled down, very dark ones use the house accent */
+function inkAccent(hex: string | undefined): string {
+  if (!hex) return ACCENT;
+  const n = parseInt(hex.slice(1), 16);
+  let rr = (n >> 16) & 255, gg = (n >> 8) & 255, bb = n & 255;
+  const lum = (0.2126 * rr + 0.7152 * gg + 0.0722 * bb) / 255;
+  if (lum < 0.12 || Math.max(rr, gg, bb) - Math.min(rr, gg, bb) < 24) return ACCENT;
+  const k = lum > 0.42 ? 0.42 / lum : 1;
+  rr = Math.round(rr * k); gg = Math.round(gg * k); bb = Math.round(bb * k);
+  return `rgb(${rr},${gg},${bb})`;
+}
 
 export type Block =
   | { k: 'kicker'; text: string }
@@ -57,12 +71,12 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, firstI
 }
 
 function paper(ctx: CanvasRenderingContext2D, side: 'left' | 'right') {
-  ctx.fillStyle = '#fbf9f4';
+  ctx.fillStyle = '#f5f0e6';
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
   let s = 11;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   ctx.fillStyle = 'rgba(80, 64, 40, 0.028)';
-  for (let i = 0; i < 12000; i++) ctx.fillRect(rnd() * PAGE_W, rnd() * PAGE_H, 1.3, 1.3);
+  for (let i = 0; i < 6000; i++) ctx.fillRect(rnd() * PAGE_W, rnd() * PAGE_H, 1.3, 1.3);
   const gx = side === 'left' ? PAGE_W : 0;
   const g = ctx.createLinearGradient(gx, 0, side === 'left' ? PAGE_W - 180 : 180, 0);
   g.addColorStop(0, 'rgba(50, 38, 20, 0.14)');
@@ -77,10 +91,10 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
   canvas.height = PAGE_H;
   const ctx = canvas.getContext('2d')!;
   const hits: Hit[] = [];
-  const accent = spec.accent ?? ACCENT;
+  const accent = inkAccent(spec.accent);
   paper(ctx, spec.side);
   // Lay out on a smaller virtual page and scale up: one place controls the type size of every block
-  const S = 1.38;
+  const S = 1.56;
   const VW = PAGE_W / S, VH = PAGE_H / S;
   ctx.scale(S, S);
 
@@ -91,8 +105,8 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
   ctx.textBaseline = 'alphabetic';
 
   // Running head
-  ctx.font = `500 25px ${MONO}`;
-  setSpacing(ctx, 3);
+  ctx.font = `600 24px ${MONO}`;
+  setSpacing(ctx, 2.5);
   ctx.fillStyle = MUTED;
   const head = spec.head.toUpperCase();
   if (spec.side === 'left') ctx.fillText(head, L, 84);
@@ -101,11 +115,13 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
   ctx.fillStyle = HAIR;
   ctx.fillRect(L, 104, W, 1.5);
 
-  let y = 178;
+  let y = 170;
+  // Nothing is drawn below this line, long text ends in an ellipsis instead of running off
+  const floor = VH - 130;
   for (const b of spec.blocks) {
     switch (b.k) {
       case 'kicker': {
-        ctx.font = `500 22px ${MONO}`; setSpacing(ctx, 3);
+        ctx.font = `600 23px ${MONO}`; setSpacing(ctx, 3);
         ctx.fillStyle = accent; ctx.fillText(b.text.toUpperCase(), L, y);
         setSpacing(ctx, 0);
         y += 56;
@@ -114,55 +130,57 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
       case 'figure': {
         illustrate(ctx, b.kind, L, y, W, b.h, b.seed, accent);
         y += b.h + 34;
-        ctx.font = `500 22px ${MONO}`; setSpacing(ctx, 1.5);
+        ctx.font = `600 23px ${MONO}`; setSpacing(ctx, 1.5);
         ctx.fillStyle = MUTED; ctx.fillText(b.caption.toUpperCase(), L, y);
         setSpacing(ctx, 0);
         y += 90;
         break;
       }
       case 'display': {
-        let size = 168;
-        ctx.font = `400 ${size}px ${DISPLAY}`;
-        while (wrap(ctx, b.text, W).length > 2 && size > 90) { size -= 8; ctx.font = `400 ${size}px ${DISPLAY}`; }
-        setSpacing(ctx, -size * 0.02);
+        let size = 120;
+        ctx.font = `700 ${size}px ${DISPLAY}`;
+        while (wrap(ctx, b.text, W).length > 2 && size > 64) { size -= 6; ctx.font = `700 ${size}px ${DISPLAY}`; }
+        setSpacing(ctx, -size * 0.035);
         ctx.fillStyle = INK;
-        for (const l of wrap(ctx, b.text, W)) { y += size * 0.86; ctx.fillText(l, L - 4, y); }
+        for (const l of wrap(ctx, b.text, W)) { y += size * 0.95; ctx.fillText(l, L - 4, y); }
         setSpacing(ctx, 0);
-        y += size * 0.36;
+        y += size * 0.45;
+        ctx.fillStyle = accent; ctx.fillRect(L, y - size * 0.15, 64, 5);
+        y += 30;
         break;
       }
       case 'lede': {
-        ctx.font = `italic 400 44px ${SERIF}`;
+        ctx.font = `500 38px ${SANS}`;
         ctx.fillStyle = SOFT;
-        for (const l of wrap(ctx, b.text, W * 0.92)) { y += 60; ctx.fillText(l, L, y); }
+        for (const l of wrap(ctx, b.text, W)) { if (y + 54 > floor) break; y += 54; ctx.fillText(l, L, y); }
         y += 40;
         break;
       }
       case 'heading': {
-        ctx.font = `400 96px ${DISPLAY}`; setSpacing(ctx, -1.5);
+        ctx.font = `700 76px ${DISPLAY}`; setSpacing(ctx, -2.5);
         ctx.fillStyle = INK; ctx.fillText(b.text, L - 3, y + 50);
         setSpacing(ctx, 0);
-        y += 120;
-        ctx.fillStyle = accent; ctx.fillRect(L, y, 56, 3);
-        y += 70;
+        y += 92;
+        ctx.fillStyle = accent; ctx.fillRect(L, y, 64, 5);
+        y += 72;
         break;
       }
       case 'body': {
-        const size = b.size ?? 35, lh = size * 1.55;
+        const size = b.size ?? 33, lh = size * 1.5;
         ctx.fillStyle = INK;
         let text = b.text;
         let indentLines = 0, capW = 0;
         if (b.dropcap && text.length > 1) {
           const cap = text[0];
           text = text.slice(1);
-          ctx.font = `400 ${lh * 2.75}px ${DISPLAY}`;
+          ctx.font = `700 ${lh * 2.6}px ${DISPLAY}`;
           capW = ctx.measureText(cap).width + 18;
           ctx.fillStyle = accent;
           ctx.fillText(cap, L - 4, y + lh * 2.2);
           ctx.fillStyle = INK;
           indentLines = 3;
         }
-        ctx.font = `450 ${size}px ${SERIF}`;
+        ctx.font = `450 ${size}px ${SANS}`;
         // Wrap the first lines around the drop cap
         const words = text.split(/\s+/).filter(Boolean);
         let line = '', n = 0;
@@ -174,6 +192,9 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
           else line = test;
         }
         if (line) out.push([line, n < indentLines ? capW : 0]);
+        // Cut to what fits above the floor, last line ends in an ellipsis
+        const fit = Math.max(1, Math.floor((floor - y) / lh));
+        if (out.length > fit) { out.length = fit; out[fit - 1][0] = out[fit - 1][0].replace(/[\s,.;:]*\S*$/, '') + ' ...'; }
         for (const [l, ind] of out) { y += lh; ctx.fillText(l, L + ind, y); }
         y += Math.max(0, (indentLines - out.length)) * lh + lh * 0.7;
         break;
@@ -181,10 +202,10 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
       case 'specs': {
         for (const [k, v] of b.items) {
           ctx.fillStyle = HAIR; ctx.fillRect(L, y, W, 2);
-          ctx.font = `500 23px ${MONO}`; setSpacing(ctx, 2);
+          ctx.font = `600 23px ${MONO}`; setSpacing(ctx, 2);
           ctx.fillStyle = MUTED; ctx.fillText(k.toUpperCase(), L, y + 54);
           setSpacing(ctx, 0);
-          ctx.font = `450 36px ${SERIF}`; ctx.fillStyle = INK;
+          ctx.font = `550 32px ${SANS}`; ctx.fillStyle = INK;
           const lines = wrap(ctx, v, W * 0.62);
           lines.forEach((l, i) => ctx.fillText(l, L + W * 0.38, y + 58 + i * 46));
           y += 64 + lines.length * 46;
@@ -209,12 +230,12 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
       case 'releases': {
         for (const r of b.rows) {
           ctx.fillStyle = HAIR; ctx.fillRect(L, y, W, 2);
-          ctx.font = `400 84px ${DISPLAY}`; ctx.fillStyle = INK; ctx.fillText(r.version, L - 2, y + 96);
-          ctx.font = `500 23px ${MONO}`; setSpacing(ctx, 2); ctx.fillStyle = MUTED; ctx.fillText(r.meta.toUpperCase(), L, y + 140);
+          ctx.font = `700 64px ${DISPLAY}`; ctx.fillStyle = INK; ctx.fillText(r.version, L - 2, y + 90);
+          ctx.font = `600 23px ${MONO}`; setSpacing(ctx, 2); ctx.fillStyle = MUTED; ctx.fillText(r.meta.toUpperCase(), L, y + 140);
           setSpacing(ctx, 0);
           let extra = 0;
           if (r.notes) {
-            ctx.font = `italic 400 32px ${SERIF}`; ctx.fillStyle = SOFT;
+            ctx.font = `450 30px ${SANS}`; ctx.fillStyle = SOFT;
             const lines = wrap(ctx, r.notes, W * 0.66);
             lines.forEach((l, i) => ctx.fillText(l, L, y + 196 + i * 44));
             extra = lines.length * 44 + 20;
@@ -237,10 +258,10 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
         break;
       }
       case 'stat': {
-        ctx.font = `400 300px ${DISPLAY}`; setSpacing(ctx, -6);
+        ctx.font = `700 260px ${DISPLAY}`; setSpacing(ctx, -12);
         ctx.fillStyle = INK; ctx.fillText(b.value, L - 10, y + 230);
         setSpacing(ctx, 0);
-        ctx.font = `500 23px ${MONO}`; setSpacing(ctx, 2); ctx.fillStyle = MUTED;
+        ctx.font = `600 23px ${MONO}`; setSpacing(ctx, 2); ctx.fillStyle = MUTED;
         ctx.fillText(b.label.toUpperCase(), L, y + 290);
         setSpacing(ctx, 0);
         y += 380;
@@ -251,7 +272,7 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
         const max = Math.max(1, ...b.items.map((i) => i.value));
         const step = Math.min(150, W / n), bw = Math.min(46, step * 0.4);
         // Grid lines with values
-        ctx.font = `400 18px ${MONO}`;
+        ctx.font = `500 20px ${MONO}`;
         for (let i = 0; i <= 4; i++) {
           const gy = y + h - (h - 40) * (i / 4);
           ctx.fillStyle = i === 0 ? 'rgba(23,21,15,0.4)' : HAIR;
@@ -264,7 +285,7 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
           const bh = Math.max(4, (it.value / max) * (h - 40));
           ctx.fillStyle = i === b.items.length - 1 ? accent : 'rgba(23,21,15,0.22)';
           ctx.fillRect(x, y + h - bh, bw, bh);
-          ctx.fillStyle = MUTED; ctx.font = `400 18px ${MONO}`;
+          ctx.fillStyle = MUTED; ctx.font = `500 20px ${MONO}`;
           ctx.fillText(it.label, x, y + h + 40);
         });
         y += h + 100;
@@ -273,16 +294,17 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
       case 'timeline': {
         const col = L + 210;
         for (const it of b.items) {
-          ctx.font = `500 22px ${MONO}`; setSpacing(ctx, 1); ctx.fillStyle = MUTED;
+          ctx.font = `600 23px ${MONO}`; setSpacing(ctx, 1); ctx.fillStyle = MUTED;
           ctx.fillText(it.date, L, y + 34);
           setSpacing(ctx, 0);
           ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(col - 36, y + 26, 7, 0, Math.PI * 2); ctx.fill();
-          ctx.font = `400 44px ${DISPLAY}`; ctx.fillStyle = INK;
+          if (y + 60 > floor) break;
+          ctx.font = `600 36px ${DISPLAY}`; ctx.fillStyle = INK;
           const tl = wrap(ctx, it.title, R - col);
           tl.forEach((l, i) => ctx.fillText(l, col, y + 40 + i * 52));
           let yy = y + 40 + (tl.length - 1) * 52;
           if (it.text) {
-            ctx.font = `400 30px ${SERIF}`; ctx.fillStyle = SOFT;
+            ctx.font = `450 28px ${SANS}`; ctx.fillStyle = SOFT;
             for (const l of wrap(ctx, it.text, R - col)) { yy += 44; ctx.fillText(l, col, yy); }
           }
           const next = yy + 74;
@@ -293,7 +315,7 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
         break;
       }
       case 'note': {
-        ctx.font = `500 22px ${MONO}`; setSpacing(ctx, 1); ctx.fillStyle = MUTED;
+        ctx.font = `600 23px ${MONO}`; setSpacing(ctx, 1); ctx.fillStyle = MUTED;
         for (const l of wrap(ctx, b.text, W)) { ctx.fillText(l, L, y); y += 32; }
         setSpacing(ctx, 0);
         y += 30;
@@ -304,60 +326,9 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
     }
   }
 
-  // Folio
-  ctx.font = `italic 400 30px ${SERIF}`;
-  ctx.fillStyle = MUTED;
-  const f = String(spec.folio);
-  ctx.fillText(f, VW / 2 - ctx.measureText(f).width / 2, VH - 64);
   return { canvas, hits };
 }
 
-export type SpineStyle = 'band' | 'patch' | 'cap';
-
-/**
- * Spine of a white book: dark lettering plus one small mark of color.
- * The band position is shared with the covers so the stripe wraps around the book.
- */
-export function renderSpine(title: string, version: string, accent: string, style: SpineStyle, band: { y: number; h: number }, tPx: number, hPx: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = tPx; c.height = hPx;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#f6f4f0'; ctx.fillRect(0, 0, tPx, hPx);
-  // Rounded spine shading: light falls from the left
-  const g = ctx.createLinearGradient(0, 0, tPx, 0);
-  g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(70,55,35,0.08)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, tPx, hPx);
-
-  ctx.fillStyle = accent;
-  let textTop = hPx * 0.08, textBottom = hPx * 0.86;
-  if (style === 'band' || style === 'cap') {
-    ctx.fillRect(0, band.y * hPx, tPx, band.h * hPx);
-    textTop = (band.y + band.h) * hPx + tPx * 0.4;
-  } else {
-    const s = tPx * 0.42;
-    ctx.fillRect((tPx - s) / 2, hPx * 0.9 - s, s, s);
-    textBottom = hPx * 0.9 - s - tPx * 0.4;
-    ctx.fillStyle = 'rgba(26,24,20,0.5)'; ctx.fillRect(tPx * 0.25, hPx * 0.06, tPx * 0.5, 2);
-  }
-
-  ctx.save();
-  ctx.translate(tPx / 2, (textTop + textBottom) / 2);
-  ctx.rotate(-Math.PI / 2);
-  let size = Math.min(tPx * 0.36, 56);
-  ctx.font = `500 ${size}px ${SANS}`;
-  while (ctx.measureText(title).width > (textBottom - textTop) * 0.92 && size > 12) { size -= 2; ctx.font = `500 ${size}px ${SANS}`; }
-  ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(title, 0, 0);
-  ctx.restore();
-  if (version && style !== 'patch') {
-    ctx.font = `400 ${Math.max(12, tPx * 0.17)}px ${MONO}`;
-    ctx.textAlign = 'center'; ctx.fillStyle = MUTED;
-    ctx.fillText(version, tPx / 2, hPx * 0.95);
-  }
-  return c;
-}
-
-/** Small engraved label for the shelf edge. */
 export function renderLabel(text: string, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;

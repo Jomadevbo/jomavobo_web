@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Spring1 } from '../motion';
-import { renderSpine, type Hit, type SpineStyle } from './pageRenderer';
+import { type Hit } from './pageRenderer';
+import { renderCover, renderSpineArt, type CoverInfo } from './coverArt';
 import type { ShelfProject } from './types';
 import type { SurfaceMaps } from './textures';
 
@@ -35,8 +36,9 @@ export class Book {
   readonly presentQuat = new THREE.Quaternion();
 
   private hover = new Spring1(0, 0.12, 0.7);
-  private present = new Spring1(0, 0.045, 0.8);
-  private opening = new Spring1(0, 0.05, 0.78);
+  // Slow, heavy springs: taking a book out should feel deliberate
+  private present = new Spring1(0, 0.022, 0.86);
+  private opening = new Spring1(0, 0.026, 0.85);
   hoverTarget = 0;
   presentTarget = 0;
   openTarget = 0;
@@ -55,15 +57,11 @@ export class Book {
     const { t, h, d } = { t: project.t, h: project.h, d: BOOK_DEPTH };
     this.t = t;
     this.h = h;
-    // White book with one mark of the project color; the look varies by a stable hash of the id
-    let hash = 2166136261;
-    for (const ch of project.id) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
-    const style: SpineStyle = (['band', 'patch', 'cap'] as const)[hash % 3];
-    const band = style === 'cap' ? { y: 0.035, h: 0.07 } : { y: 0.12 + ((hash >>> 4) % 5) * 0.02, h: 0.09 + ((hash >>> 9) % 3) * 0.02 };
-    const paperWhite = ['#f7f5f1', '#f2efe9', '#ece9e3'][(hash >>> 12) % 3];
-    const clothBase = { normalMap: cloth.normal, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: cloth.roughness, roughness: 1, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff'), specularIntensity: 0.6 };
-    const cover = new THREE.MeshPhysicalMaterial({ color: paperWhite, ...clothBase });
-    const accentMat = new THREE.MeshPhysicalMaterial({ color: project.spine, ...clothBase });
+    // Cloth bound in the project colour; front and spine carry generated art (see coverArt.ts)
+    const clothBase = { normalMap: cloth.normal, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: cloth.roughness, roughness: 1, sheen: 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff'), specularIntensity: 0.5 };
+    const cover = new THREE.MeshPhysicalMaterial({ color: project.spine, ...clothBase });
+    const info: CoverInfo = { id: project.id, title: project.title, category: project.category, categoryName: project.categoryName, version: project.releases[0]?.version ?? '', spine: project.spine, ink: project.ink };
+    const art = (c: HTMLCanvasElement) => { const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return tex; };
 
     const back = new THREE.Mesh(new RoundedBoxGeometry(COVER, h, d, 2, 0.0012), cover);
     back.position.set(-t / 2 + COVER / 2, 0, 0);
@@ -78,10 +76,7 @@ export class Book {
     const block = new THREE.Mesh(new THREE.BoxGeometry(blockW, h - 0.008, blockL), [edgeMat, edgeMat, edgeMat, edgeMat, edgeMat, edgeMat]);
     block.position.set(0, 0, blockZ);
 
-    const spineCanvas = renderSpine(project.title, project.releases[0]?.version ?? '', project.spine, style, band, Math.round(t * PX_PER_M), Math.round(h * PX_PER_M));
-    const spineTex = new THREE.CanvasTexture(spineCanvas);
-    spineTex.colorSpace = THREE.SRGBColorSpace;
-    spineTex.anisotropy = 8;
+    const spineTex = art(renderSpineArt(info, Math.round(t * PX_PER_M), Math.round(h * PX_PER_M)));
     const label = new THREE.Mesh(new THREE.PlaneGeometry(t * 0.96, h * 0.985), new THREE.MeshPhysicalMaterial({ map: spineTex, ...clothBase }));
     label.position.set(0, 0, d / 2 + 0.0003);
 
@@ -90,27 +85,22 @@ export class Book {
     const front = new THREE.Mesh(new RoundedBoxGeometry(COVER, h, d, 2, 0.0012), cover);
     front.position.set(-COVER / 2, 0, -d / 2);
     const pageGeo = new THREE.PlaneGeometry(blockL, h - 0.014);
-    this.leftPage = new THREE.Mesh(pageGeo, paperMat.clone() as THREE.MeshStandardMaterial);
+    // Fixed pages sit a hair behind in depth, so the turning leaf always wins where they meet
+    // (without this the leaf and the left page fight at the end of a turn)
+    const fixedPage = () => { const m = paperMat.clone() as THREE.MeshStandardMaterial; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; };
+    this.leftPage = new THREE.Mesh(pageGeo, fixedPage());
     this.leftPage.rotation.y = -Math.PI / 2;
     this.leftPage.position.set(-COVER - 0.0006, 0, (-d + 0.004 - COVER) / 2);
     this.frontPivot.add(front, this.leftPage);
 
-    // The spine band continues across both covers
-    if (style !== 'patch') {
-      const bandH = band.h * h * 0.985;
-      const bandY = h * 0.985 / 2 - (band.y + band.h / 2) * h * 0.985;
-      const bandGeo = new THREE.PlaneGeometry(d - 0.003, bandH);
-      const frontBand = new THREE.Mesh(bandGeo, accentMat);
-      frontBand.rotation.y = Math.PI / 2;
-      frontBand.position.set(0.0004, bandY, -d / 2);
-      this.frontPivot.add(frontBand);
-      const backBand = new THREE.Mesh(bandGeo, accentMat);
-      backBand.rotation.y = -Math.PI / 2;
-      backBand.position.set(-t / 2 - 0.0004, bandY, 0);
-      this.group.add(backBand);
-    }
+    // Front cover art, on the outside of the front board; seen as the book comes off the shelf
+    const coverArt = new THREE.Mesh(new THREE.PlaneGeometry(d - 0.003, h * 0.985),
+      new THREE.MeshPhysicalMaterial({ map: art(renderCover(info, Math.round((d - 0.003) * PX_PER_M * 1.4), Math.round(h * PX_PER_M * 1.4))), ...clothBase }));
+    coverArt.rotation.y = Math.PI / 2;
+    coverArt.position.set(0.0004, 0, -d / 2);
+    this.frontPivot.add(coverArt);
 
-    this.rightPage = new THREE.Mesh(pageGeo, paperMat.clone() as THREE.MeshStandardMaterial);
+    this.rightPage = new THREE.Mesh(pageGeo, fixedPage());
     this.rightPage.rotation.y = Math.PI / 2;
     this.rightPage.position.set(blockW / 2 + 0.0006, 0, blockZ);
 
@@ -136,7 +126,7 @@ export class Book {
     for (const p of [this.leftPage, this.rightPage, this.leafFront, this.leafBack]) p.castShadow = false;
     this.leftPage.userData.page = 'left';
     this.rightPage.userData.page = 'right';
-    this.hitMeshes.push(back, spine, block, label, front);
+    this.hitMeshes.push(back, spine, block, label, front, coverArt);
   }
 
   get isOpen(): boolean { return this.opening.x > 0.9; }
@@ -217,7 +207,7 @@ export class Book {
     this.leftPage.visible = this.rightPage.visible = op > 0.02;
 
     if (this.flipDir) {
-      this.flip = clamp01(this.flip + this.flipDir * dt * 1.6);
+      this.flip = clamp01(this.flip + this.flipDir * dt * 1.05);
       const e = ease(this.flip);
       this.leafPivot.rotation.y = -OPEN_ANGLE * e;
       // A slight lift while turning, like a real page
