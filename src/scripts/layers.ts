@@ -22,18 +22,36 @@ export function startLayers(sections: HTMLElement[]) {
     return d;
   });
 
+  // Layout positions, untouched by our own transforms
+  const docTop = (el: HTMLElement) => { let y = 0, e: HTMLElement | null = el; while (e) { y += e.offsetTop; e = e.offsetParent as HTMLElement | null; } return y; };
+
+  /**
+   * Progress of the boundary below section i. The window starts once section i stands at the top
+   * (so a section shorter than the screen is never shrunk while it is being read) and ends where
+   * the page can actually scroll to (so the last boundary always completes).
+   */
+  function boundary(i: number, vh: number, maxScroll: number) {
+    const next = sections[i + 1];
+    if (!next) return 0;
+    const span = Math.min(vh, sections[i].offsetHeight);
+    const nextDoc = docTop(next);
+    const top = nextDoc - scrollY;
+    const end = Math.max(0, nextDoc - maxScroll);
+    return clamp((span - top) / Math.max(1, span - end));
+  }
+
   let queued = false;
   function update() {
     queued = false;
     const vh = innerHeight;
     const narrow = innerWidth < 700;
+    const maxScroll = document.documentElement.scrollHeight - vh;
+    const progress = sections.map((_, i) => boundary(i, vh, maxScroll));
     for (let i = 0; i < sections.length; i++) {
       const s = sections[i];
-      const next = sections[i + 1];
-      // Leaving: how far the next section has come up the screen
-      const p = next ? clamp((vh - next.getBoundingClientRect().top) / vh) : 0;
-      // Entering: the same value of the boundary above
-      const q = i > 0 ? clamp((vh - s.getBoundingClientRect().top) / vh) : 1;
+      // Leaving: the boundary below; entering: the boundary above
+      const p = progress[i];
+      const q = i > 0 ? progress[i - 1] : 1;
       const e = ease(p);
       const hold = e * vh * 0.55;
       const scale = 1 - e * (narrow ? 0.04 : 0.07);

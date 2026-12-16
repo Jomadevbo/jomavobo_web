@@ -32,7 +32,7 @@ const total = (await allProjects()).length;
       <span class="hide-sm">01 / 04</span>
     </div>
 
-    <div class="word-box" data-drop data-cursor="field">
+    <div class="word-box" data-drop>
       <h1 class="word" data-word>jomavobo</h1>
       <span class="mono readout" aria-hidden="true" data-read></span>
     </div>
@@ -103,7 +103,10 @@ const total = (await allProjects()).length;
   const pointer = trackPointer(box);
   const wide = trackPointer(root);
   // The word block turns toward the mouse anywhere in the hero, and sways a little on its own
-  const turn = new Spring2(0, 0, 0.03, 0.86);
+  // Soft, well damped spring: the block turns smoothly and never overshoots
+  const turn = new Spring2(0, 0, 0.012, 0.9);
+  // Where the mouse last pointed, and how far we have drifted from it since it left
+  let held = { x: -4, y: 6 }, away = 1, lastT = 0;
   const still = reducedMotion();
 
   const pos = new Spring2(box.offsetWidth * 0.3, box.offsetHeight * 0.5, 0.22, 0.62);
@@ -125,13 +128,25 @@ const total = (await allProjects()).length;
   tickWhileVisible(root, (t) => {
     const w = box.offsetWidth, h = box.offsetHeight;
     const size = Math.min(84, h * 0.33);
-    // The cursor itself is the pusher: its ring in this area shows the reach of the field
-    box.style.setProperty('--cursor-size', `${(size * 1.9 * 1.6).toFixed(0)}px`);
+    // The cursor itself stirs the word; no ring is drawn around it
     if (pointer.inside) { if (still) { pos.x = pointer.x; pos.y = pointer.y; } else pos.step(pointer.x, pointer.y); }
     const R = Math.max(0, radius.step(pointer.inside && t > 1.6 ? size : 0));
+    const dt = lastT ? Math.min(0.05, t - lastT) : 0;
+    lastT = t;
     if (still) { turn.x = -6; turn.y = 10; }
-    else turn.step(wide.inside ? -wide.ny * 12 : Math.sin(t * 0.4) * 4 - 4, wide.inside ? wide.nx * 22 : Math.sin(t * 0.27) * 10 + 6);
-    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: turn.x, ry: turn.y }) : 0;
+    else {
+      // Leaving the window does not snap back: the last pose blends into the idle sway over ~3 s
+      const idle = { x: Math.sin(t * 0.4) * 3 - 4, y: Math.sin(t * 0.27) * 7 + 6 };
+      if (wide.inside) { held = { x: -wide.ny * 12, y: wide.nx * 22 }; away = 0; }
+      else away = Math.min(1, away + dt / 3);
+      const k = away * away * (3 - 2 * away);
+      turn.step(held.x + (idle.x - held.x) * k, held.y + (idle.y - held.y) * k);
+    }
+    // Aberration grows with motion: turning speed plus how fast the cursor pushes through the word
+    const push = R > 1 ? Math.hypot(pos.vx, pos.vy) : 0;
+    const ca = still ? 0 : Math.min(7, 1.1 + Math.hypot(turn.vx, turn.vy) * 6 + push * 0.08);
+    const dir = Math.atan2(turn.vx * 0.5 + (R > 1 ? pos.vy * 0.02 : 0), -turn.vy - (R > 1 ? pos.vx * 0.02 : 0) || 1);
+    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: turn.x, ry: turn.y }, { x: Math.cos(dir) * ca, y: Math.sin(dir) * ca * 0.4 }) : 0;
     read.style.opacity = String(Math.min(1, R / size));
     read.style.transform = `translate(${(pos.x + size * 1.55 + 12).toFixed(1)}px, ${(pos.y - 6).toFixed(1)}px)`;
     read.textContent = `X ${String(Math.round(pos.x)).padStart(4, '0')}  PTS ${dots?.count ?? 0}  DSP ${disp.toFixed(2)}`;

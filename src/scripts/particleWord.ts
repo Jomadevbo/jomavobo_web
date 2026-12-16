@@ -1,3 +1,5 @@
+import { chromatic } from './chromatic';
+
 /**
  * Turns a heading into an extruded block of particles. The heading stays in the DOM for layout, selection and screen
  * readers; a canvas on top draws its glyphs as dots that spring home, flee from a pusher (the glass
@@ -49,6 +51,7 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
   canvas.setAttribute('aria-hidden', 'true');
   host.append(canvas);
   const ctx = canvas.getContext('2d')!;
+  const ca = chromatic('source-over', 0.55);
   const PAD = 120; // particles may fly this far outside the heading box
 
   let n = 0, size = 3, layers = 0, spacing = 0;
@@ -154,7 +157,8 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
     get count() { return n; },
     resample: sample,
     /** t: seconds, p: pusher in coordinates of the host element */
-    frame(t: number, p: Pusher | null, view: View = { rx: 0, ry: 0 }) {
+    /** aberration: fringe offset in CSS pixels (red one way, blue the other) */
+    frame(t: number, p: Pusher | null, view: View = { rx: 0, ry: 0 }, aberration = { x: 0, y: 0 }) {
       if (!n) return 0;
       // Rotation about the centre of the word, perspective toward the viewer
       const ax_ = view.rx * Math.PI / 180, ay_ = view.ry * Math.PI / 180;
@@ -184,22 +188,31 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
       for (let i = 0; i < n; i++) {
         // Staggered spring in, by home position
         const gate = still ? 1 : Math.min(1, Math.max(0, (age - hx[i] / w * 0.6) * 1.6));
-        const k = 0.012 + gate * 0.064;
+        // Soft home spring and light damping: dots carry momentum, overshoot a little and settle late
+        const k = 0.008 + gate * 0.03;
         // The pusher works on what is seen: distance is measured on screen, from last frame's projection
         const dx = sx[i] - px, dy = sy[i] - py, d2 = dx * dx + dy * dy;
         let fx = 0, fy = 0, fz = 0;
         if (p && d2 < R2 && d2 > 0.01) {
-          const d = Math.sqrt(d2), f = (1 - d / R);
-          const push = f * f * 7.5;
-          fx = (dx / d) * push + p.vx * f * 0.22;
-          fy = (dy / d) * push + p.vy * f * 0.22;
-          // and lifts the dots out of the block toward the viewer
-          fz = -push * 1.4;
+          // The cursor acts like a stirring rod in a liquid:
+          //   moving: drags dots along its path and sheds counter rotating eddies on either side (a wake)
+          //   resting: bulges the dots toward the viewer like a lens, with only a gentle outward push
+          const d = Math.sqrt(d2), f = 1 - d / R, f2 = f * f;
+          const ux = dx / d, uy = dy / d;
+          const spd = Math.hypot(p.vx, p.vy);
+          const drag = 0.5 + seed[i] * 0.6;
+          // Which side of the path the dot is on decides the spin direction of its eddy
+          const side = Math.sign(ux * p.vy - uy * p.vx) || 1;
+          const swirl = Math.min(2.4, spd * 0.09) * f * side;
+          const calm = Math.max(0, 1 - spd / 6);
+          fx = p.vx * f * 0.16 * drag + -uy * swirl + ux * f2 * (0.8 + calm * 1.6);
+          fy = p.vy * f * 0.16 * drag + ux * swirl + uy * f2 * (0.8 + calm * 1.6);
+          fz = -(f2 * (2.2 + calm * 5) + Math.min(3, spd * 0.06) * f);
         }
         for (let st = 0; st < steps; st++) {
-          vx[i] = (vx[i] + (hx[i] - x[i]) * k + fx) * 0.84;
-          vy[i] = (vy[i] + (hy[i] - y[i]) * k + fy) * 0.84;
-          vz[i] = (vz[i] - z[i] * k + fz) * 0.84;
+          vx[i] = (vx[i] + (hx[i] - x[i]) * k + fx) * 0.935;
+          vy[i] = (vy[i] + (hy[i] - y[i]) * k + fy) * 0.935;
+          vz[i] = (vz[i] - z[i] * k + fz) * 0.92;
           x[i] += vx[i]; y[i] += vy[i]; z[i] += vz[i];
         }
         project(x[i], y[i], z[i]);
@@ -223,9 +236,16 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
         }
       }
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      const s = size, half = s / 2;
+      // Draw into the aberration scene; it is composited onto the visible canvas at the end
+      const g = ca.begin(canvas);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const s = size;
+      // Halftone: every particle is a round dot; its radius carries the tone (big in shade, small in light)
+      const cell = s * SOLID / 2;
+      const TAU = Math.PI * 2;
+      const dot = (cx: number, cy: number, rad: number) => { g.moveTo(cx + rad, cy); g.arc(cx, cy, rad, 0, TAU); };
+      // A slow diagonal wave runs through the dots, like light moving over a printed sheet
+      const wave = (i: number) => (still ? 1 : 0.86 + 0.14 * Math.sin((hx[i] * 0.9 + hy[i] * 0.5) / (s * 7) - t * 2.2));
 
       // Extrusion first, back to front: outline voxels repeated into the depth, lit next to the face
       for (const list of sides) list.length = 0;
@@ -241,28 +261,30 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
         for (let hu = 0; hu < HUES; hu++) {
           const list = sides[(l - 1) * HUES + hu];
           if (!list.length) continue;
-          ctx.fillStyle = rgbStr(mix(bandAt(hu / (HUES - 1)), [255, 236, 220], 0.18 + lit * 0.42));
-          ctx.beginPath();
-          for (let k = 0; k < list.length; k += 3) { const sz = s * SOLID * list[k + 2]; ctx.rect(list[k] - sz / 2, list[k + 1] - sz / 2, sz, sz); }
-          ctx.fill();
+          g.fillStyle = rgbStr(mix(bandAt(hu / (HUES - 1)), [255, 236, 220], 0.18 + lit * 0.42));
+          g.beginPath();
+          // Side dots shrink toward the back, so the extrusion reads as depth, not as a wall
+          const rad = cell * (0.48 + 0.34 * lit);
+          for (let k = 0; k < list.length; k += 3) dot(list[k], list[k + 1], rad * list[k + 2]);
+          g.fill();
         }
       }
 
-      // Face: solid voxels, so the front reads as one closed surface
+      // Face: one ink per hue, the gloss shows only through smaller dots (true halftone)
       for (let hu = 0; hu < HUES; hu++) {
-        const base = bandAt(hu / (HUES - 1));
+        g.fillStyle = rgbStr(bandAt(hu / (HUES - 1)));
+        g.beginPath();
         for (let lv = 0; lv < GLOSS; lv++) {
           const list = faces[hu * GLOSS + lv];
           if (!list.length) continue;
-          ctx.fillStyle = rgbStr(mix(base, [255, 255, 255], (lv / (GLOSS - 1)) * GLOSS_MAX));
-          ctx.beginPath();
+          // Darkest dots slightly overlap and close up; the gloss opens them to about a third
+          const tone = 1.18 - (lv / (GLOSS - 1)) * (0.55 + GLOSS_MAX);
           for (const i of list) {
             project(x[i], y[i], z[i]);
-            const sz = s * SOLID * ps;
-            ctx.rect(qx - sz / 2, qy - sz / 2, sz, sz);
+            dot(qx, qy, cell * tone * wave(i) * ps);
           }
-          ctx.fill();
         }
+        g.fill();
       }
       // Displaced voxels in palette colours, a little larger, like sparks
       for (let c = 0; c < PALETTE.length; c++) {
@@ -271,17 +293,16 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
           const list = buckets[c * BUCKETS + b];
           if (!list.length) continue;
           const tt = b / (BUCKETS - 1);
-          ctx.fillStyle = rgbStr(mix(bandAt(0.5), col, tt));
-          ctx.beginPath();
-          const grow = SOLID * (1 + tt * 0.15);
+          g.fillStyle = rgbStr(mix(bandAt(0.5), col, tt));
+          g.beginPath();
           for (const i of list) {
             project(x[i], y[i], z[i]);
-            const sz = s * grow * ps;
-            ctx.rect(qx - sz / 2, qy - sz / 2, sz, sz);
+            dot(qx, qy, cell * (0.9 + tt * 0.35) * ps);
           }
-          ctx.fill();
+          g.fill();
         }
       }
+      ca.composite(ctx, aberration.x * dpr, aberration.y * dpr);
       return disp / n;
     }
   };

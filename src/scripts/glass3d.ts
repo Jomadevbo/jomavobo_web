@@ -52,7 +52,7 @@ export function glass3d(el: HTMLElement, { depth = 14, tilt = 9, lift = 34, rise
   const press = new Spring1(0, 0.2, 0.6);
   const glare = new Spring2(50, 30, 0.12, 0.7);
   const back = new Spring1(0, 0.06, 0.78);
-  let down = false, receding = false;
+  let down = false, receding = false, lastState = '';
   el.addEventListener('pointerdown', () => { down = true; });
   addEventListener('pointerup', () => { down = false; });
   el.style.setProperty('--depth', `${depth}px`);
@@ -67,7 +67,12 @@ export function glass3d(el: HTMLElement, { depth = 14, tilt = 9, lift = 34, rise
       const s = press.step(down && p.inside ? 1 : 0);
       const r = back.step(receding && !still ? 1 : 0);
       glare.step(on ? (p.nx * 0.5 + 0.5) * 100 : 50 + bx * 4, on ? (p.ny * 0.5 + 0.5) * 100 : 30 - by * 4);
-      el.style.transform = `${base} translate3d(0, ${(-h * rise + r * 8).toFixed(1)}px, ${(h * lift - s * 12 - r * 36).toFixed(1)}px) rotateX(${rot.x.toFixed(2)}deg) rotateY(${rot.y.toFixed(2)}deg) scale(${(1 - s * 0.015).toFixed(4)})`;
+      const tf = `${base} translate3d(0, ${(-h * rise + r * 8).toFixed(1)}px, ${(h * lift - s * 12 - r * 36).toFixed(1)}px) rotateX(${rot.x.toFixed(2)}deg) rotateY(${rot.y.toFixed(2)}deg) scale(${(1 - s * 0.015).toFixed(4)})`;
+      // A settled panel writes nothing: an unchanged style never re-renders the backdrop blur
+      const state = `${tf}|${h.toFixed(3)}|${r.toFixed(3)}|${glare.x.toFixed(1)}|${glare.y.toFixed(1)}`;
+      if (state === lastState) return;
+      lastState = state;
+      el.style.transform = tf;
       el.style.setProperty('--h', Math.max(0, h).toFixed(3));
       el.style.setProperty('--r', Math.max(0, r).toFixed(3));
       el.style.setProperty('--gx', `${glare.x.toFixed(1)}%`);
