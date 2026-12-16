@@ -119,3 +119,8 @@ img, svg { display: block; }
 .cur[data-mode='field'] .cur-ring i { opacity: 0; }
 .cur[data-mode='drag'] .cur-arrow { opacity: 1; }
 .cur[data-mode='drag'] .cur-ring i:nth-child(2), .cur[data-mode='drag'] .cur-ring i:nth-child(4) { opacity: 0; }
+
+/* Sections as stacked layers, driven by src/scripts/layers.ts. Dark behind them, so a receding layer reads as depth. */
+main { background: #191612; }
+.layer { transform-origin: 50% 0; overflow: clip; will-change: transform; }
+.layer-dim { position: absolute; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: #14110d; }

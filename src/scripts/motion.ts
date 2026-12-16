@@ -30,8 +30,11 @@ export function onTick(fn: Tick): () => void {
 /** Runs the callback every frame, but only while the element is on screen. */
 export function tickWhileVisible(el: Element, fn: Tick): void {
   let stop: (() => void) | null = null;
+  // A section fully covered by the next layer (see layers.ts) is visible to the observer but not to people
+  const covered = () => !!el.closest('[data-covered]');
+  const run: Tick = (t) => { if (!covered()) fn(t); };
   new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && !stop) stop = onTick(fn);
+    if (e.isIntersecting && !stop) stop = onTick(run);
     if (!e.isIntersecting && stop) { stop(); stop = null; }
   }).observe(el);
 }

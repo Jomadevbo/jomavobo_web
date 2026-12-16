@@ -15,3 +15,8 @@ import LogContact from '../components/LogContact.astro';
     <LogContact />
   </main>
 </Base>
+
+<script>
+  import { startLayers } from '../scripts/layers';
+  startLayers([...document.querySelectorAll<HTMLElement>('main > section')]);
+</script>

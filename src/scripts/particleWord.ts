@@ -8,7 +8,32 @@ export interface Pusher { x: number; y: number; r: number; vx: number; vy: numbe
 export interface View { rx: number; ry: number }
 
 const PALETTE = ['#d0683a', '#e7a54b', '#d9738a', '#3f9466', '#4c6fb8', '#8a5cc0'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-const INK = [26, 24, 20];
+/**
+ * Colour of the block at rest: a deep band from indigo through plum to petrol, running across the
+ * word. Dark enough to stand against the pastel hero, rich enough not to read as plain black.
+ */
+export const WORDMARK_THEMES = {
+  /** Graphite body with a chrome like gloss, lets the pastel field carry all the colour */
+  graphite: { band: [[24, 24, 30], [40, 38, 50], [30, 30, 38], [48, 42, 54]], gloss: 0.5 },
+  /** Emerald through teal to deep blue, cool against the warm half of the hero */
+  forest: { band: [[10, 82, 64], [12, 104, 96], [22, 70, 118], [36, 38, 104]], gloss: 0.3 },
+  /** Deep red through ember to amber */
+  ember: { band: [[132, 24, 36], [178, 50, 30], [200, 96, 26], [146, 28, 72]], gloss: 0.3 },
+  indigo: { band: [[34, 38, 112], [78, 30, 104], [118, 34, 78], [18, 78, 98]], gloss: 0.24 }
+};
+export type WordmarkTheme = keyof typeof WORDMARK_THEMES;
+let BAND = WORDMARK_THEMES.forest.band;
+let GLOSS_MAX = WORDMARK_THEMES.forest.gloss;
+const HUES = 28;
+const GLOSS = 6;
+/** Voxel size relative to the dot size: the grid step, plus a hair so neighbours close up */
+const SOLID = 1.46;
+const mix = (a: number[], b: number[], t: number) => a.map((v, j) => Math.round(v + (b[j] - v) * t));
+const rgbStr = (c: number[]) => `rgb(${c[0]},${c[1]},${c[2]})`;
+function bandAt(u: number): number[] {
+  const f = Math.max(0, Math.min(0.9999, u)) * (BAND.length - 1), k = Math.floor(f);
+  return mix(BAND[k], BAND[k + 1], f - k);
+}
 const BUCKETS = 8;
 
 function paletteAt(u: number): number[] {
@@ -17,7 +42,8 @@ function paletteAt(u: number): number[] {
   return a.map((v, i) => v + (b[i] - v) * t);
 }
 
-export function particleWord(heading: HTMLElement, host: HTMLElement, { still = false } = {}) {
+export function particleWord(heading: HTMLElement, host: HTMLElement, { still = false, theme = 'forest' as WordmarkTheme } = {}) {
+  ({ band: BAND, gloss: GLOSS_MAX } = WORDMARK_THEMES[theme] ?? WORDMARK_THEMES.forest);
   const canvas = document.createElement('canvas');
   canvas.className = 'pw-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -26,13 +52,15 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
   const PAD = 120; // particles may fly this far outside the heading box
 
   let n = 0, size = 3, layers = 0, spacing = 0;
+  // Pivot of the rotation: the centre of the glyphs themselves, not of the (often much wider) box
+  let pivotX = 0, pivotY = 0, minHX = 0, spanHX = 1;
   let hx = new Float32Array(0), hy = hx, x = hx, y = hx, z = hx, vx = hx, vy = hx, vz = hx, seed = hx;
   // Only particles on a glyph outline get side layers; inside the letter the back is never visible
   let edges = new Uint32Array(0);
   // Screen positions of the front face, reused for the pusher test
   let sx = hx, sy = hx;
   let w = 0, h = 0, dpr = 1;
-  let born = 0;
+  let born = 0, lastT = 0;
 
   function sample() {
     const text = heading.firstChild as Text;
@@ -107,14 +135,19 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
       }
     }
     edges = Uint32Array.from(edgeList);
-    colourOf = new Uint8Array(n);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < n; i++) { minX = Math.min(minX, hx[i]); maxX = Math.max(maxX, hx[i]); minY = Math.min(minY, hy[i]); maxY = Math.max(maxY, hy[i]); }
+    pivotX = (minX + maxX) / 2; pivotY = (minY + maxY) / 2;
+    minHX = minX; spanHX = Math.max(1, maxX - minX);
+    hueOf = new Uint8Array(n);
     heading.classList.add('pw-on');
   }
 
   const buckets: number[][] = Array.from({ length: PALETTE.length * BUCKETS }, () => []);
   // Side layers: one list of flat screen coordinates per (layer, palette colour)
-  const sides: number[][] = Array.from({ length: 8 * PALETTE.length }, () => []);
-  let colourOf = new Uint8Array(0);
+  const sides: number[][] = Array.from({ length: 8 * HUES }, () => []);
+  const faces: number[][] = Array.from({ length: HUES * GLOSS }, () => []);
+  let hueOf = new Uint8Array(0);
   const FOCAL = 1500;
 
   return {
@@ -126,7 +159,7 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
       // Rotation about the centre of the word, perspective toward the viewer
       const ax_ = view.rx * Math.PI / 180, ay_ = view.ry * Math.PI / 180;
       const cX = Math.cos(ax_), sX = Math.sin(ax_), cY = Math.cos(ay_), sY = Math.sin(ay_);
-      const cx = w / 2, cy = h / 2;
+      const cx = pivotX, cy = pivotY;
       let ps = 1, qx = 0, qy = 0;
       const project = (X: number, Y: number, Z: number) => {
         const lx = X - cx, ly = Y - cy;
@@ -137,88 +170,114 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
       };
       if (!born) born = t;
       const age = t - born;
+      // Physics is tuned per 60 Hz step: take as many steps as 60 Hz would, so every display moves the same
+      const steps = Math.min(4, Math.max(1, Math.round((t - (lastT || t - 1 / 60)) * 60)));
+      lastT = t;
       const px = p ? p.x + PAD : -1e9, py = p ? p.y + PAD : -1e9;
       const R = p ? p.r * 1.9 : 0, R2 = R * R;
       let disp = 0;
       for (const b of buckets) b.length = 0;
+      for (const f of faces) f.length = 0;
+      // Where the gloss sits: follows the turn, plus a slow drift so it lives at rest too
+      const sheen = 0.62 + view.ry / 45 - view.rx / 70 + Math.sin(t * 0.25) * 0.08;
 
       for (let i = 0; i < n; i++) {
         // Staggered spring in, by home position
         const gate = still ? 1 : Math.min(1, Math.max(0, (age - hx[i] / w * 0.6) * 1.6));
         const k = 0.012 + gate * 0.064;
-        let ax = (hx[i] - x[i]) * k, ay = (hy[i] - y[i]) * k;
-        let az = -z[i] * k;
         // The pusher works on what is seen: distance is measured on screen, from last frame's projection
         const dx = sx[i] - px, dy = sy[i] - py, d2 = dx * dx + dy * dy;
+        let fx = 0, fy = 0, fz = 0;
         if (p && d2 < R2 && d2 > 0.01) {
           const d = Math.sqrt(d2), f = (1 - d / R);
           const push = f * f * 7.5;
-          ax += (dx / d) * push + p.vx * f * 0.22;
-          ay += (dy / d) * push + p.vy * f * 0.22;
+          fx = (dx / d) * push + p.vx * f * 0.22;
+          fy = (dy / d) * push + p.vy * f * 0.22;
           // and lifts the dots out of the block toward the viewer
-          az -= push * 1.4;
+          fz = -push * 1.4;
         }
-        vx[i] = (vx[i] + ax) * 0.84;
-        vy[i] = (vy[i] + ay) * 0.84;
-        vz[i] = (vz[i] + az) * 0.84;
-        x[i] += vx[i]; y[i] += vy[i]; z[i] += vz[i];
+        for (let st = 0; st < steps; st++) {
+          vx[i] = (vx[i] + (hx[i] - x[i]) * k + fx) * 0.84;
+          vy[i] = (vy[i] + (hy[i] - y[i]) * k + fy) * 0.84;
+          vz[i] = (vz[i] - z[i] * k + fz) * 0.84;
+          x[i] += vx[i]; y[i] += vy[i]; z[i] += vz[i];
+        }
         project(x[i], y[i], z[i]);
         sx[i] = qx; sy[i] = qy;
 
-        // Colour: ink at home, palette when displaced. The palette drifts across the word.
+        // Colour: a hue band across the word at rest, the palette once displaced
         const off = Math.hypot(x[i] - hx[i], y[i] - hy[i], z[i] * 0.6);
         disp += off;
-        // At rest the letters carry a deep tint of the palette; displacement brings out the full colour
-        const blend = Math.min(BUCKETS - 1, Math.floor(Math.min(1, 0.3 + off / 22) * (BUCKETS - 1) + 0.5));
-        const u = hx[i] / w * 0.9 + hy[i] / h * 0.25 + t * 0.05;
-        const c = Math.floor((((u % 1) + 1) % 1) * PALETTE.length) % PALETTE.length;
-        buckets[c * BUCKETS + blend].push(i);
-        colourOf[i] = c;
+        const blend = Math.min(BUCKETS - 1, Math.floor(Math.min(1, off / 22) * (BUCKETS - 1) + 0.5));
+        const hue = Math.min(HUES - 1, Math.floor(((hx[i] - minHX) / spanHX) * HUES));
+        hueOf[i] = hue;
+        if (blend > 0) {
+          const u = hx[i] / w * 0.9 + hy[i] / h * 0.25 + t * 0.05;
+          const c = Math.floor((((u % 1) + 1) % 1) * PALETTE.length) % PALETTE.length;
+          buckets[c * BUCKETS + blend].push(i);
+        } else {
+          // Gloss: a soft diagonal highlight whose position follows the turn of the block
+          const g = (qx + qy * 0.45) / w - sheen;
+          const lvl = Math.min(GLOSS - 1, Math.floor(Math.exp(-g * g / 0.0028) * GLOSS * 0.999));
+          faces[hue * GLOSS + lvl].push(i);
+        }
       }
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       const s = size, half = s / 2;
 
-      // Extrusion first, back to front: outline dots repeated into the depth, darker the deeper they sit
+      // Extrusion first, back to front: outline voxels repeated into the depth, lit next to the face
       for (const list of sides) list.length = 0;
       for (const i of edges) {
-        const c = colourOf[i];
+        const hue = hueOf[i];
         for (let l = layers; l >= 1; l--) {
           project(x[i], y[i], z[i] + l * spacing);
-          sides[(l - 1) * PALETTE.length + c].push(qx, qy, ps);
+          sides[(l - 1) * HUES + hue].push(qx, qy, ps);
         }
       }
       for (let l = layers; l >= 1; l--) {
-        // Sides are a lit, saturated version of the palette, deepest at the back, so the ink face reads clearly against them
-        const shade = 0.62 + 0.38 * (1 - l / layers);
-        for (let c = 0; c < PALETTE.length; c++) {
-          const list = sides[(l - 1) * PALETTE.length + c];
+        const lit = 1 - (l - 1) / layers;
+        for (let hu = 0; hu < HUES; hu++) {
+          const list = sides[(l - 1) * HUES + hu];
           if (!list.length) continue;
-          const col = paletteAt(c / PALETTE.length + 0.08);
-          const rgb = col.map((v) => Math.round(v * shade));
-          ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+          ctx.fillStyle = rgbStr(mix(bandAt(hu / (HUES - 1)), [255, 236, 220], 0.18 + lit * 0.42));
           ctx.beginPath();
-          for (let k = 0; k < list.length; k += 3) { const sz = s * list[k + 2]; ctx.rect(list[k] - sz / 2, list[k + 1] - sz / 2, sz, sz); }
+          for (let k = 0; k < list.length; k += 3) { const sz = s * SOLID * list[k + 2]; ctx.rect(list[k] - sz / 2, list[k + 1] - sz / 2, sz, sz); }
           ctx.fill();
         }
       }
 
+      // Face: solid voxels, so the front reads as one closed surface
+      for (let hu = 0; hu < HUES; hu++) {
+        const base = bandAt(hu / (HUES - 1));
+        for (let lv = 0; lv < GLOSS; lv++) {
+          const list = faces[hu * GLOSS + lv];
+          if (!list.length) continue;
+          ctx.fillStyle = rgbStr(mix(base, [255, 255, 255], (lv / (GLOSS - 1)) * GLOSS_MAX));
+          ctx.beginPath();
+          for (const i of list) {
+            project(x[i], y[i], z[i]);
+            const sz = s * SOLID * ps;
+            ctx.rect(qx - sz / 2, qy - sz / 2, sz, sz);
+          }
+          ctx.fill();
+        }
+      }
+      // Displaced voxels in palette colours, a little larger, like sparks
       for (let c = 0; c < PALETTE.length; c++) {
         const col = paletteAt(c / PALETTE.length + 0.08);
-        for (let b = 0; b < BUCKETS; b++) {
+        for (let b = 1; b < BUCKETS; b++) {
           const list = buckets[c * BUCKETS + b];
           if (!list.length) continue;
           const tt = b / (BUCKETS - 1);
-          const r = INK.map((v, j) => Math.round(v + (col[j] - v) * tt));
-          ctx.fillStyle = `rgb(${r[0]},${r[1]},${r[2]})`;
+          ctx.fillStyle = rgbStr(mix(bandAt(0.5), col, tt));
           ctx.beginPath();
-          // Displaced dots grow a little, like ink spreading
-          // Face dots almost touch, so the front reads as a closed surface
-          const grow = 1.28 + tt * 0.3, sz = s * grow, hs = half * grow;
+          const grow = SOLID * (1 + tt * 0.15);
           for (const i of list) {
             project(x[i], y[i], z[i]);
-            ctx.rect(qx - hs * ps, qy - hs * ps, sz * ps, sz * ps);
+            const sz = s * grow * ps;
+            ctx.rect(qx - sz / 2, qy - sz / 2, sz, sz);
           }
           ctx.fill();
         }
