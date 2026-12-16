@@ -57,6 +57,9 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
   let n = 0, size = 3, layers = 0, spacing = 0;
   // Pivot of the rotation: the centre of the glyphs themselves, not of the (often much wider) box
   let pivotX = 0, pivotY = 0, minHX = 0, spanHX = 1;
+  let homeBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  // Uniform scale that keeps the turned block inside the visible window (1 = untouched)
+  let fit = 1;
   let hx = new Float32Array(0), hy = hx, x = hx, y = hx, z = hx, vx = hx, vy = hx, vz = hx, seed = hx;
   // Only particles on a glyph outline get side layers; inside the letter the back is never visible
   let edges = new Uint32Array(0);
@@ -142,6 +145,7 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
     for (let i = 0; i < n; i++) { minX = Math.min(minX, hx[i]); maxX = Math.max(maxX, hx[i]); minY = Math.min(minY, hy[i]); maxY = Math.max(maxY, hy[i]); }
     pivotX = (minX + maxX) / 2; pivotY = (minY + maxY) / 2;
     minHX = minX; spanHX = Math.max(1, maxX - minX);
+    homeBox = { x0: minX - size, x1: maxX + size, y0: minY - size, y1: maxY + size };
     hueOf = new Uint8Array(n);
     heading.classList.add('pw-on');
   }
@@ -164,14 +168,37 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
       const ax_ = view.rx * Math.PI / 180, ay_ = view.ry * Math.PI / 180;
       const cX = Math.cos(ax_), sX = Math.sin(ax_), cY = Math.cos(ay_), sY = Math.sin(ay_);
       const cx = pivotX, cy = pivotY;
-      let ps = 1, qx = 0, qy = 0;
+      let ps = 1, qx = 0, qy = 0, scale = fit;
       const project = (X: number, Y: number, Z: number) => {
         const lx = X - cx, ly = Y - cy;
         const x1 = lx * cY + Z * sY, z1 = -lx * sY + Z * cY;
         const y1 = ly * cX - z1 * sX, z2 = ly * sX + z1 * cX;
-        ps = FOCAL / (FOCAL + z2);
+        ps = (FOCAL / (FOCAL + z2)) * scale;
         qx = cx + x1 * ps; qy = cy + y1 * ps;
       };
+
+      // Fit: project the eight corners of the resting block (front face and back of the extrusion)
+      // with this frame's rotation; if they would leave the visible window, shrink the block about
+      // its centre just enough. Measured on the resting shape, so stirring never makes it shrink.
+      {
+        scale = 1;
+        const rect = host.getBoundingClientRect();
+        const ox = rect.left - PAD, oy = rect.top - PAD; // canvas origin in the viewport
+        const M = 14;
+        const L = Math.max(0, -ox) + M, Rr = Math.min(w, innerWidth - ox) - M;
+        const T = M, B = h - M;
+        let need = 1;
+        for (const X of [homeBox.x0, homeBox.x1]) for (const Y of [homeBox.y0, homeBox.y1]) for (const Z of [0, layers * spacing]) {
+          project(X, Y, Z);
+          if (qx > Rr) need = Math.min(need, (Rr - cx) / Math.max(1, qx - cx));
+          if (qx < L) need = Math.min(need, (cx - L) / Math.max(1, cx - qx));
+          if (qy > B) need = Math.min(need, (B - cy) / Math.max(1, qy - cy));
+          if (qy < T) need = Math.min(need, (cy - T) / Math.max(1, cy - qy));
+        }
+        // Shrink at once if needed (never cut off for a frame), grow back gently
+        fit = need < fit ? need : fit + (need - fit) * 0.06;
+        scale = fit;
+      }
       if (!born) born = t;
       const age = t - born;
       // Physics is tuned per 60 Hz step: take as many steps as 60 Hz would, so every display moves the same

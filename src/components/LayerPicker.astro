@@ -55,6 +55,9 @@ const groups = await byCategory();
 </section>
 
 <style>
+  /* Faint developer view behind the carousel (src/scripts/debugOverlay.ts) */
+  .picker :global(.dbg) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: 0.75; }
+  .split { z-index: 1; }
   .picker { position: relative; overflow: hidden; border-top: 1px solid var(--line); padding: 110px var(--pad) 130px;
     background: radial-gradient(55% 60% at 75% 45%, color-mix(in srgb, var(--cat-soft) 70%, transparent), transparent 75%), linear-gradient(180deg, #efe8dc, var(--cream) 40%, #f6f2ea); }
   .ruler { position: absolute; left: 0; right: 0; top: 0; height: 18px; border-bottom: 1px solid rgba(150, 138, 118, 0.3);
@@ -62,7 +65,7 @@ const groups = await byCategory();
       repeating-linear-gradient(90deg, rgba(150, 138, 118, 0.7) 0 1px, transparent 1px 100px) bottom / 100% 10px no-repeat; }
   .arc { position: absolute; right: -14vw; top: 6%; width: min(60vw, 760px); aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(150, 138, 118, 0.3); }
   .label { position: relative; display: flex; justify-content: space-between; margin-bottom: 48px; }
-  .split { position: relative; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 56px; align-items: center; max-width: 1360px; }
+  .split { position: relative; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 56px; align-items: center; }
   .copy { display: flex; flex-direction: column; gap: 22px; min-height: 360px; }
   h2 { margin: 0; font-size: clamp(36px, 4.2vw, 60px); line-height: 1; letter-spacing: -0.04em; font-weight: 500; }
   .panel { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; animation: swap 0.8s var(--ease) both; }
@@ -116,6 +119,7 @@ const groups = await byCategory();
   import { Spring1, Spring2, tickWhileVisible, trackPointer, whenVisible, reducedMotion } from '../scripts/motion';
   import { category, type CategoryId } from '../scripts/store';
   import { glass3d } from '../scripts/glass3d';
+  import { debugOverlay, type DebugCard } from '../scripts/debugOverlay';
 
   const root = document.querySelector<HTMLElement>('[data-picker]')!;
   const stack = root.querySelector<HTMLElement>('[data-stack]')!;
@@ -184,11 +188,14 @@ const groups = await byCategory();
   });
 
   const STEP = 34; // degrees between cards on the arc
+  const debug = debugOverlay(root);
+  const names = sheets.map((b) => b.querySelector('.name')?.textContent ?? b.dataset.sheet!);
   tickWhileVisible(root, (t) => {
     if (!still) s.step(pointer.inside ? pointer.nx : 0, pointer.inside ? pointer.ny : 0);
     if (still) spin.x = target; else spin.step(target);
     const w = sheets[0].offsetWidth;
     const R = w * 1.25;
+    const cards: DebugCard[] = [];
     sheets.forEach((b, k) => {
       // Signed offset from the front, wrapped into -n/2 .. n/2
       let rel = k - spin.x;
@@ -201,11 +208,13 @@ const groups = await byCategory();
       b.style.setProperty('--o', String(Math.max(0, Math.min(1, 1.9 - far)).toFixed(3)));
       b.style.pointerEvents = far > 1.6 ? 'none' : '';
       b.tabIndex = Math.round(far * 10) === 0 ? 0 : -1;
+      cards.push({ name: names[k], el: b, rel, z });
       glass[k].update(`translate3d(${x.toFixed(1)}px, 0px, ${z.toFixed(1)}px) rotateY(${(rel * STEP * 0.9).toFixed(2)}deg)`, s.x * 4, -s.y * 3 + 2);
     });
     blobs.forEach((b) => {
       const z = Number(b.dataset.blob);
       b.style.transform = `translate(${(-s.x * z - (spin.x - target) * 30).toFixed(1)}px, ${(-s.y * z * 0.7).toFixed(1)}px)`;
     });
+    debug({ spin: spin.x, target, vel: spin.v, step: STEP, cards, stack, pointer }, t);
   });
 </script>

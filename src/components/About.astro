@@ -99,7 +99,7 @@ const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
   .label { position: absolute; left: var(--pad); right: var(--pad); top: 36px; display: flex; justify-content: space-between; }
 
   /* Two columns on wide screens, stacked below; the container stops growing on very wide displays */
-  .wrap { flex: 1; width: min(1560px, 100%); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(24px, 4vw, 72px); }
+  .wrap { flex: 1; width: 100%; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(24px, 4vw, 72px); }
   @media (max-width: 1060px) { .wrap { grid-template-columns: minmax(0, 1fr); } .orbit { order: -1; } }
 
   .stage { perspective: 1400px; position: relative; z-index: 2; }

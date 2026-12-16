@@ -63,10 +63,14 @@ const total = (await allProjects()).length;
   .main { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 0 var(--pad) 40px; }
   .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
   .word-box { position: relative; touch-action: pan-y; }
-  .word { margin: 0; font-size: clamp(76px, 19vw, 540px); line-height: 0.86; letter-spacing: -0.065em; font-weight: 600; white-space: nowrap; }
+  .word { margin: 0; font-size: clamp(76px, 19vw, 500px); line-height: 0.86; letter-spacing: -0.065em; font-weight: 600; white-space: nowrap; }
   .word { position: relative; z-index: 1; transition: color 0.3s; }
   .word:global(.pw-on) { color: transparent; }
-  .word-box :global(.pw-canvas) { position: absolute; z-index: 2; pointer-events: none; }
+  .word-box :global(.pw-canvas), .word-box :global(.tw-canvas) { position: absolute; z-index: 2; pointer-events: none; }
+  .word:global(.tw-on) { color: transparent; }
+  /* Flex title: Roboto Flex with live width and weight per letter */
+  .word:global(.fx) { font-family: 'Roboto Flex Variable', sans-serif; font-weight: 400; letter-spacing: -0.02em; color: var(--ink); }
+  .word :global(.fx-l) { transition: color 0.3s; }
   .aura { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.8s var(--ease) 0.2s;
     background: linear-gradient(118deg, #f6c3a6 0%, #f8dba0 28%, #c3e3cc 52%, #c2d0f2 74%, #d9c5f0 100%); }
   .is-in .aura { opacity: 1; }
@@ -92,6 +96,13 @@ const total = (await allProjects()).length;
 <script>
   import { Spring2, Spring1, tickWhileVisible, trackPointer, reducedMotion } from '../scripts/motion';
   import { particleWord, WORDMARK_THEMES, type WordmarkTheme } from '../scripts/particleWord';
+  import type { TitleMode, TitlePointer } from '../scripts/titles/types';
+  // Each alternative title is its own chunk, so only the chosen one is downloaded (Flex brings a big font)
+  const TITLE_MODES: Record<string, () => Promise<TitleMode>> = {
+    flex: () => import('../scripts/titles/flex').then((m) => m.flex),
+    window: () => import('../scripts/titles/window').then((m) => m.windowTitle),
+    decode: () => import('../scripts/titles/decode').then((m) => m.decode)
+  };
 
   const root = document.querySelector<HTMLElement>('.hero')!;
   requestAnimationFrame(() => root.classList.add('is-in'));
@@ -101,12 +112,6 @@ const total = (await allProjects()).length;
   const read = box.querySelector<HTMLElement>('[data-read]')!;
   const blobs = [...root.querySelectorAll<HTMLElement>('[data-aura] span')];
   const pointer = trackPointer(box);
-  const wide = trackPointer(root);
-  // The word block turns toward the mouse anywhere in the hero, and sways a little on its own
-  // Soft, well damped spring: the block turns smoothly and never overshoots
-  const turn = new Spring2(0, 0, 0.012, 0.9);
-  // Where the mouse last pointed, and how far we have drifted from it since it left
-  let held = { x: -4, y: 6 }, away = 1, lastT = 0;
   const still = reducedMotion();
 
   const pos = new Spring2(box.offsetWidth * 0.3, box.offsetHeight * 0.5, 0.22, 0.62);
@@ -115,10 +120,17 @@ const total = (await allProjects()).length;
 
   // The word turns into particles once the display font is ready, so glyph shapes are right
   let dots: ReturnType<typeof particleWord> | null = null;
+  // Title style: particles by default, or one of the alternative modes (?title=flex|window|decode)
+  const titleMode = new URLSearchParams(location.search).get('title');
+  let alt: { frame(t: number, p: TitlePointer): void } | null = null;
   const cs = getComputedStyle(word);
   document.fonts.load(`${cs.fontWeight} 100px ${cs.fontFamily}`).catch(() => {}).then(() => {
     // ?wm=forest etc. previews another colour theme
     const wm = new URLSearchParams(location.search).get('wm');
+    if (titleMode && titleMode in TITLE_MODES) {
+      TITLE_MODES[titleMode]().then((mode) => { alt = mode(box, word, { still }); });
+      return;
+    }
     dots = particleWord(word, box, { still, theme: wm && wm in WORDMARK_THEMES ? (wm as WordmarkTheme) : 'forest' });
     dots.resample();
     let timer = 0;
@@ -131,22 +143,16 @@ const total = (await allProjects()).length;
     // The cursor itself stirs the word; no ring is drawn around it
     if (pointer.inside) { if (still) { pos.x = pointer.x; pos.y = pointer.y; } else pos.step(pointer.x, pointer.y); }
     const R = Math.max(0, radius.step(pointer.inside && t > 1.6 ? size : 0));
-    const dt = lastT ? Math.min(0.05, t - lastT) : 0;
-    lastT = t;
-    if (still) { turn.x = -6; turn.y = 10; }
-    else {
-      // Leaving the window does not snap back: the last pose blends into the idle sway over ~3 s
-      const idle = { x: Math.sin(t * 0.4) * 3 - 4, y: Math.sin(t * 0.27) * 7 + 6 };
-      if (wide.inside) { held = { x: -wide.ny * 12, y: wide.nx * 22 }; away = 0; }
-      else away = Math.min(1, away + dt / 3);
-      const k = away * away * (3 - 2 * away);
-      turn.step(held.x + (idle.x - held.x) * k, held.y + (idle.y - held.y) * k);
-    }
-    // Aberration grows with motion: turning speed plus how fast the cursor pushes through the word
+    // The block faces the viewer; all motion comes from the particles. Aberration follows the stirring.
     const push = R > 1 ? Math.hypot(pos.vx, pos.vy) : 0;
-    const ca = still ? 0 : Math.min(7, 1.1 + Math.hypot(turn.vx, turn.vy) * 6 + push * 0.08);
-    const dir = Math.atan2(turn.vx * 0.5 + (R > 1 ? pos.vy * 0.02 : 0), -turn.vy - (R > 1 ? pos.vx * 0.02 : 0) || 1);
-    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: turn.x, ry: turn.y }, { x: Math.cos(dir) * ca, y: Math.sin(dir) * ca * 0.4 }) : 0;
+    const ca = still ? 0 : Math.min(7, 1 + push * 0.1);
+    const dir = push > 0.01 ? Math.atan2(pos.vy, pos.vx) : 0;
+    if (alt) {
+      alt.frame(t, { x: pointer.x, y: pointer.y, inside: pointer.inside, vx: pos.vx, vy: pos.vy });
+      read.style.opacity = '0';
+      return;
+    }
+    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: 0, ry: 0 }, { x: Math.cos(dir) * ca, y: Math.sin(dir) * ca * 0.4 }) : 0;
     read.style.opacity = String(Math.min(1, R / size));
     read.style.transform = `translate(${(pos.x + size * 1.55 + 12).toFixed(1)}px, ${(pos.y - 6).toFixed(1)}px)`;
     read.textContent = `X ${String(Math.round(pos.x)).padStart(4, '0')}  PTS ${dots?.count ?? 0}  DSP ${disp.toFixed(2)}`;

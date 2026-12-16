@@ -24,7 +24,9 @@
   --sans: 'Inter Tight Variable', 'Inter Tight', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --pad: clamp(20px, 4vw, 56px);
+  /* Side padding grows on very wide screens so content stays in a centred column of about 1640px;
+     backgrounds and colour fields still run edge to edge */
+  --pad: max(clamp(20px, 4vw, 56px), calc((100vw - 1640px) / 2));
 }
 
 *, *::before, *::after { box-sizing: border-box; }
