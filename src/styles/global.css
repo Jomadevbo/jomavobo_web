@@ -122,7 +122,16 @@ img, svg { display: block; }
 .cur[data-mode='drag'] .cur-arrow { opacity: 1; }
 .cur[data-mode='drag'] .cur-ring i:nth-child(2), .cur[data-mode='drag'] .cur-ring i:nth-child(4) { opacity: 0; }
 
-/* Sections as stacked layers, driven by src/scripts/layers.ts. Dark behind them, so a receding layer reads as depth. */
-main { background: #191612; }
-.layer { transform-origin: 50% 0; overflow: clip; will-change: transform; }
-.layer-dim { position: absolute; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: #14110d; }
+/* Sections as a vertical carousel of rounded cards (src/scripts/deck.ts) over a field of binary (src/scripts/bits.ts) */
+:root { --gutter: clamp(10px, 2vw, 40px); --card-r: clamp(18px, 1.8vw, 32px); }
+html, body { background: #100e0b; }
+.bits { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+/* Card width is measured on main itself (container units exclude the scrollbar, unlike vw),
+   and the content column inside each card is centred against that width */
+main { position: relative; z-index: 1; padding: var(--gutter) 0 calc(var(--gutter) * 3); container-type: inline-size;
+  --card-w: min(calc(100cqi - var(--gutter) * 2), 1900px);
+  --pad: max(clamp(20px, 4vw, 56px), calc((var(--card-w) - 1640px) / 2)); }
+.card { width: var(--card-w); margin-inline: auto; border-radius: var(--card-r); overflow: clip;
+  transform-origin: 50% 50%; will-change: transform; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.6); }
+.card + .card { margin-top: var(--gutter); }
+.card-dim { position: absolute; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: #0c0a08; }

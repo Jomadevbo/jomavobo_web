@@ -53,7 +53,7 @@ const total = (await allProjects()).length;
 </section>
 
 <style>
-  .hero { position: relative; min-height: max(100svh, 720px); overflow: hidden; display: flex; flex-direction: column;
+  .hero { position: relative; min-height: max(calc(100svh - var(--gutter) * 2), 680px); overflow: hidden; display: flex; flex-direction: column;
     background: radial-gradient(110% 80% at 50% 10%, var(--cream-hi), var(--cream) 60%, var(--cream-lo)); }
   .top { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 44px var(--pad) 0; flex-wrap: wrap; }
   .brand { font-weight: 600; font-size: 18px; letter-spacing: -0.02em; text-decoration: none; }

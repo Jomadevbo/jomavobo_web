@@ -17,6 +17,8 @@ import LogContact from '../components/LogContact.astro';
 </Base>
 
 <script>
-  import { startLayers } from '../scripts/layers';
-  startLayers([...document.querySelectorAll<HTMLElement>('main > section')]);
+  import { startDeck } from '../scripts/deck';
+  import { startBits } from '../scripts/bits';
+  startBits();
+  startDeck([...document.querySelectorAll<HTMLElement>('main > section')]);
 </script>
