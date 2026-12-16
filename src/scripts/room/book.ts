@@ -188,6 +188,13 @@ export class Book {
     return true;
   }
 
+  /** True while any part of the book is still animating */
+  get moving(): boolean {
+    if (this.flipDir) return true;
+    return [this.hover, this.present, this.opening].some((s) => Math.abs(s.v) > 1e-5)
+      || Math.abs(this.hover.x - this.hoverTarget) > 1e-4 || Math.abs(this.present.x - this.presentTarget) > 1e-4;
+  }
+
   update(dt: number) {
     // Springs are tuned per 60 Hz frame: step them as often as 60 Hz would, so speed is the same on every display
     const steps = Math.min(4, Math.max(1, Math.round(dt * 60)));

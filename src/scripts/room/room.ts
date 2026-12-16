@@ -13,7 +13,7 @@ import { renderPage, renderLabel, PAGE_W, PAGE_H, type PageSpec } from './pageRe
 import type { FigureKind } from './illustrations';
 import type { ShelfData, ShelfProject } from './types';
 import { surfaceMaps, HEIGHTS, windowCookie, woodMaps, type SurfaceMaps } from './textures';
-import { createObject, specOf, type RoomObjectSpec } from './objects';
+import { objectEvents, createObject, specOf, type RoomObjectSpec } from './objects';
 
 export interface RoomState { project: ShelfProject | null; spread: number; count: number }
 
@@ -191,12 +191,20 @@ function buildArchitecture(scene: THREE.Scene, wallMat: THREE.Material, lacquer:
 
 export function createRoom(container: HTMLElement, data: ShelfData, onState: (s: RoomState) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  // Pixel ratio adapts at runtime (see the frame loop); this is the ceiling
+  const maxDpr = Math.min(devicePixelRatio, 1.75);
+  let dpr = maxDpr;
+  renderer.setPixelRatio(dpr);
+  // Glass refraction samples a half resolution copy of the scene: invisible through a blurry prism, half the cost
+  renderer.transmissionResolutionScale = 0.5;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // The shadow map is only redrawn when something that casts or receives a shadow moves
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   container.appendChild(renderer.domElement);
   const canvas = renderer.domElement;
   canvas.style.display = 'block';
@@ -300,7 +308,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   // Placed objects: one system for built-in decoration and uploaded models
   const objects = new THREE.Group();
   scene.add(objects);
-  const addObject = (spec: RoomObjectSpec) => { const o = createObject(spec); objects.add(o); return o; };
+  const addObject = (spec: RoomObjectSpec) => { const o = createObject(spec); objects.add(o); objectEvents.dispatchEvent(new Event('change')); return o; };
   const defaults = (): RoomObjectSpec[] => [
     ...decoSpots.map((p, i) => ({ id: `default-${i}`, src: i % 2 === 0 ? 'builtin:prism' : 'builtin:vase', name: i % 2 === 0 ? 'Prism' : 'Vase', position: p.toArray() as [number, number, number], rotation: [0, 0.25 + i * 0.3, 0] as [number, number, number], scale: 1 })),
     { id: 'default-sideboard', src: 'builtin:sphere', name: 'Sphere', position: [0.38, SIDEBOARD_TOP, WALL_Z + 0.21], rotation: [0, 0, 0], scale: 1.3 }
@@ -327,11 +335,13 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
   const still = reducedMotion();
 
   // Post: ambient occlusion for contact shadows where books meet shelves and wall, MSAA target, then tone mapping
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-  const ao = hq && !new URLSearchParams(location.search).has('noao') ? new N8AOPass(scene, camera, 1, 1) : null;
+  const useAo = hq && !new URLSearchParams(location.search).has('noao');
+  // N8AO renders the scene into its own target, so the composer buffers only need MSAA without it
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: useAo ? 0 : 4 }));
+  const ao = useAo ? new N8AOPass(scene, camera, 1, 1) : null;
   if (ao) {
     // N8AO renders the scene itself and adds denoised ambient occlusion
-    Object.assign(ao.configuration, { aoRadius: 0.22, distanceFalloff: 0.6, intensity: 2.2, aoSamples: 16, denoiseSamples: 8, denoiseRadius: 10, gammaCorrection: false, halfRes: false });
+    Object.assign(ao.configuration, { aoRadius: 0.22, distanceFalloff: 0.6, intensity: 2.2, aoSamples: 12, denoiseSamples: 8, denoiseRadius: 8, gammaCorrection: false, halfRes: true, depthAwareUpsampling: true });
     composer.addPass(ao);
   } else composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new OutputPass());
@@ -345,14 +355,19 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
 
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
+    renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(w, h);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
   }
-  new ResizeObserver(resize).observe(container);
+  // Render on demand: frames are only drawn while something moves, plus a short tail so springs settle
+  let dirty = 30;
+  const invalidate = (frames = 30) => { dirty = Math.max(dirty, frames); };
+  new ResizeObserver(() => { resize(); invalidate(); }).observe(container);
   resize();
+  objectEvents.addEventListener('change', () => { renderer.shadowMap.needsUpdate = true; invalidate(); });
 
   const tanHalf = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const shelfFitWidth = () => Math.min(1.3, Math.max(0.62, camera.aspect * 0.7));
@@ -482,6 +497,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
 
   let onEditTick: (() => void) | null = null;
   const timer = new THREE.Timer();
+  const lastCam = new THREE.Vector3(), lastLook = new THREE.Vector3(), lastSun = new THREE.Vector3();
   const tmpPos = new THREE.Vector3(), tmpLook = new THREE.Vector3();
   tickWhileVisible(container, () => {
     timer.update();
@@ -495,15 +511,41 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
       camera.position.copy(tmpPos);
       camera.lookAt(tmpLook);
     }
-    for (const b of books) b.update(dt);
+    let booksMoving = false;
+    for (const b of books) { if (b.moving) booksMoving = true; b.update(dt); }
     style.calmTarget = open || editing ? 1 : 0;
+    const styleMoving = style.settling;
     style.update(dt);
     const aimTarget = new THREE.Vector3(0.2, (editing ? camLook.y : shelfY[active]) + 0.1, -0.05);
+    lastSun.copy(sun.target.position);
     for (let i = 0; i < steps; i++) sunAim.step(aimTarget, sun.target.position);
     sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 5);
     sun.target.updateMatrixWorld();
+
+    // Below a tenth of a millimetre per frame nothing visible changes
+    const sunMoving = lastSun.distanceToSquared(sun.target.position) > 1e-8;
+    const camMoving = lastCam.distanceToSquared(camera.position) > 1e-10 || lastLook.distanceToSquared(tmpLook) > 1e-10;
+    lastCam.copy(camera.position);
+    lastLook.copy(tmpLook);
+    if (sunMoving || booksMoving || editing) renderer.shadowMap.needsUpdate = true;
+    if (camMoving || sunMoving || booksMoving || styleMoving || editing) invalidate(4);
+    if (dirty <= 0) { frames = 0; return; }
+    dirty--;
     composer.render();
+    adapt(dt);
   });
+
+  // Adaptive resolution: if frames run slow, drop the pixel ratio a step; climb back after a long fast stretch
+  let frames = 0, ema = 1 / 60, slow = 0, fast = 0;
+  function adapt(dt: number) {
+    // The first frames after an idle stretch carry the gap in dt, skip them
+    if (++frames < 3) return;
+    ema += (dt - ema) * 0.08;
+    slow = ema > 1 / 38 ? slow + 1 : 0;
+    fast = ema < 1 / 56 ? fast + 1 : 0;
+    if (slow > 40 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slow = 0; resize(); }
+    else if (fast > 600 && dpr < maxDpr) { dpr = Math.min(maxDpr, dpr + 0.25); fast = 0; resize(); }
+  }
 
   // Start on the first shelf without a camera flight
   targets(camPos, camLook);
@@ -538,6 +580,7 @@ export function createRoom(container: HTMLElement, data: ShelfData, onState: (s:
     setLook(name: LookName) {
       if (!(name in LOOKS)) return;
       style.setLook(name);
+      invalidate();
       try { localStorage.setItem('room-look', name); } catch { /* private mode */ }
     },
     get look() { return style.name; },

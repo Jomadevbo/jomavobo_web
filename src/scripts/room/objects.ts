@@ -76,6 +76,9 @@ function builtin(name: string): THREE.Object3D {
   return g;
 }
 
+/** Fires 'change' when a model finishes loading, so the renderer knows to draw a fresh frame */
+export const objectEvents = new EventTarget();
+
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<THREE.Object3D>>();
 
@@ -107,7 +110,7 @@ export function createObject(spec: RoomObjectSpec): THREE.Group {
     prepare(content);
     wrap.add(content);
   } else {
-    loadModel(spec.src).then((model) => { prepare(model); wrap.add(model); }).catch((err) => console.error('[room] model failed', spec.src, err));
+    loadModel(spec.src).then((model) => { prepare(model); wrap.add(model); objectEvents.dispatchEvent(new Event('change')); }).catch((err) => console.error('[room] model failed', spec.src, err));
   }
   return wrap;
 }

@@ -143,6 +143,11 @@ export class StylePass extends Pass {
   }
 
   /** Eases look weights and the calm factor toward their targets, frame rate independent */
+  /** True while a look or the calm factor is still blending */
+  get settling(): boolean {
+    return KEYS.some((k) => Math.abs(this.target[k] - this.current[k]) > 1e-3) || Math.abs(this.calmTarget - this.material.uniforms.calm.value) > 1e-3;
+  }
+
   update(dt: number) {
     const a = 1 - Math.exp(-dt * 6);
     for (const k of KEYS) this.current[k] += (this.target[k] - this.current[k]) * a;

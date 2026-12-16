@@ -1,8 +1,6 @@
 ---
 import { byCategory, CATEGORIES, CATEGORY_INFO } from '../lib/projects';
 const groups = await byCategory();
-// Back to front: the first category sits in front
-const stackOrder = [...CATEGORIES].reverse();
 ---
 <section class="picker" id="projects" data-picker>
   <div class="ruler" aria-hidden="true"></div>
@@ -24,12 +22,12 @@ const stackOrder = [...CATEGORIES].reverse();
       ))}
     </div>
 
-    <div class="stack" role="tablist" aria-label="Project categories">
+    <div class="carousel">
+    <div class="stack" role="tablist" aria-label="Project categories" data-stack>
       <div class="blob b1" aria-hidden="true" data-blob="18"></div>
       <div class="blob b2" aria-hidden="true" data-blob="26"></div>
-      {stackOrder.map((c, k) => (
-        <button type="button" role="tab" class="sheet" data-sheet={c} data-depth={(k + 1) * 8}
-          style={`--k:${k};left:${4 + k * 13}%;top:${4 + k * 8}%;--fx:${-k * 52}px;--fy:${-k * 32}px;--d:${(0.2 + k * 0.12).toFixed(2)}s`}>
+      {CATEGORIES.map((c, k) => (
+        <button type="button" role="tab" class="sheet" data-sheet={c} style={`--d:${(0.2 + k * 0.1).toFixed(2)}s`}>
           <span class="g3-face glass">
             <span class="mono head"><span>0{CATEGORIES.indexOf(c) + 1} {CATEGORY_INFO[c].name}</span><span>{groups[c].length}</span></span>
             <span class="body">
@@ -40,6 +38,17 @@ const stackOrder = [...CATEGORIES].reverse();
           </span>
         </button>
       ))}
+    </div>
+    <div class="nav-row">
+      <button type="button" class="arrow" data-step="-1" aria-label="Previous layer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+      </button>
+      <div class="ticks" aria-hidden="true">{CATEGORIES.map((c) => <span data-tick={c}></span>)}</div>
+      <span class="mono count" data-count>01 / 0{CATEGORIES.length}</span>
+      <button type="button" class="arrow" data-step="1" aria-label="Next layer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </button>
+    </div>
     </div>
   </div>
 </section>
@@ -64,67 +73,138 @@ const stackOrder = [...CATEGORIES].reverse();
   .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .chips li { padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(150, 138, 118, 0.4); color: var(--ink-soft); text-transform: none; font-size: 13px; }
 
-  .stack { position: relative; height: clamp(380px, 40vw, 540px); }
-  .blob { position: absolute; will-change: transform; }
-  .b1 { left: 34%; top: 6%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e9b394, #c9774e 55%, #8e4a2b); opacity: 0.7; }
-  .b2 { left: 10%; top: 60%; width: 52%; height: 15%; border-radius: 4px; background: #9db0a0; opacity: 0.75; }
-  .stack { perspective: 1100px; }
-  .sheet { position: absolute; width: 50%; height: 62%; z-index: calc(var(--k) + 1); border-radius: 16px; padding: 0; border: 0; background: none; cursor: pointer;
-    text-align: left; color: var(--ink); opacity: 0; translate: var(--fx) var(--fy);
-    transition: translate 0.9s var(--ease), opacity 1.2s var(--ease); transition-delay: var(--d); }
+  .carousel { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+  /* The carousel is a shallow cylinder: the selected layer stands in front, the others turn away along the arc */
+  .stack { position: relative; height: clamp(360px, 36vw, 500px); perspective: 1300px; perspective-origin: 50% 40%; touch-action: pan-y; cursor: grab; user-select: none; }
+  .stack.is-drag { cursor: grabbing; }
+  .blob { position: absolute; will-change: transform; pointer-events: none; }
+  .b1 { left: 30%; top: 2%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e9b394, #c9774e 55%, #8e4a2b); opacity: 0.7; }
+  .b2 { left: 32%; top: 70%; width: 36%; height: 12%; border-radius: 4px; background: #9db0a0; opacity: 0.75; }
+  .sheet { position: absolute; left: 25%; top: 12%; width: 50%; height: 76%; border-radius: 16px; padding: 0; border: 0; background: none; cursor: pointer;
+    text-align: left; color: var(--ink); opacity: 0; translate: 0 40px; transition: translate 1s var(--ease), opacity 1.2s var(--ease); transition-delay: var(--d); }
+  .is-drag .sheet { cursor: grabbing; }
   .sheet .g3-face { display: flex; flex-direction: column; justify-content: space-between; padding: 18px 20px; overflow: hidden;
     background: linear-gradient(150deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1)); backdrop-filter: blur(16px) saturate(1.35); -webkit-backdrop-filter: blur(16px) saturate(1.35);
     border: 1px solid rgba(255, 255, 255, 0.85); transition: background 0.4s; }
-  .is-in .sheet { opacity: 1; translate: 0 0; }
-  .is-ready .sheet { transition-delay: 0s; }
-  .sheet[aria-selected='true'] { z-index: 10; translate: -18px -26px; }
+  .is-in .sheet { opacity: var(--o, 1); translate: 0 0; }
+  .is-ready .sheet { transition: opacity 0.2s linear; }
   .sheet[aria-selected='true'] .g3-face { background: linear-gradient(150deg, rgba(251, 248, 242, 0.94), rgba(251, 248, 242, 0.78)); }
-  .sheet:hover { z-index: 11; }
   .sheet .name { transition: letter-spacing 0.6s var(--ease); }
   .sheet:hover .name { letter-spacing: -0.02em; }
+
+  .nav-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .arrow { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid rgba(150, 138, 118, 0.35);
+    background: rgba(255, 255, 255, 0.55); cursor: pointer; transition: background 0.25s, translate 0.35s var(--ease); }
+  .arrow:hover { background: #fff; }
+  .arrow:active { translate: 0 1px; }
+  .ticks { display: flex; gap: 6px; }
+  .ticks span { width: 18px; height: 2px; border-radius: 2px; background: rgba(150, 138, 118, 0.35); transition: width 0.5s var(--ease), background 0.3s; }
+  .ticks span.on { width: 36px; background: var(--ink); }
+  .count { min-width: 64px; text-align: center; }
   .head, .foot { display: flex; justify-content: space-between; width: 100%; font-size: 11px; color: var(--muted); }
   .sheet[aria-selected='true'] .head { color: var(--accent); }
   .body { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .name { font-size: clamp(26px, 3vw, 44px); font-weight: 500; letter-spacing: -0.04em; }
   .line { height: 1px; background: rgba(150, 138, 118, 0.4); }
   @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } .copy { min-height: 0; } }
+  @media (max-width: 640px) { .sheet { left: 19%; width: 62%; } .stack { height: 400px; } }
 </style>
 
 <script>
-  import { Spring2, tickWhileVisible, trackPointer, whenVisible, reducedMotion } from '../scripts/motion';
+  import { Spring1, Spring2, tickWhileVisible, trackPointer, whenVisible, reducedMotion } from '../scripts/motion';
   import { category, type CategoryId } from '../scripts/store';
   import { glass3d } from '../scripts/glass3d';
 
   const root = document.querySelector<HTMLElement>('[data-picker]')!;
+  const stack = root.querySelector<HTMLElement>('[data-stack]')!;
   const sheets = [...root.querySelectorAll<HTMLButtonElement>('[data-sheet]')];
   const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
   const blobs = [...root.querySelectorAll<HTMLElement>('[data-blob]')];
-  const pointer = trackPointer(root.querySelector('.stack')!);
+  const ticks = [...root.querySelectorAll<HTMLElement>('[data-tick]')];
+  const count = root.querySelector<HTMLElement>('[data-count]')!;
+  const ids = sheets.map((b) => b.dataset.sheet as CategoryId);
+  const n = sheets.length;
+  const pointer = trackPointer(stack);
   const s = new Spring2(0, 0, 0.025, 0.88);
-  const glass = sheets.map((b) => glass3d(b, { depth: 16, tilt: 11, lift: 40 }));
   const still = reducedMotion();
+  const glass = sheets.map((b) => glass3d(b, { depth: 16, tilt: 9, lift: 36, rise: 10 }));
 
-  sheets.forEach((b) => b.addEventListener('click', () => category.set(b.dataset.sheet as CategoryId)));
+  // Carousel angle in card units: 0 = first card in front. Springs toward the selected card along the shortest way round.
+  const spin = new Spring1(0, 0.06, 0.8);
+  let target = 0;
+  const select = (i: number) => category.set(ids[((i % n) + n) % n]);
+
   category.sub((c) => {
+    const i = ids.indexOf(c);
+    target = i + n * Math.round((spin.x - i) / n);
     sheets.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sheet === c)));
     panels.forEach((p) => { p.hidden = p.dataset.panel !== c; });
+    ticks.forEach((t) => t.classList.toggle('on', t.dataset.tick === c));
+    count.textContent = `0${i + 1} / 0${n}`;
+  });
+
+  // Drag to spin, release snaps to the nearest card. A drag never counts as a click.
+  let drag: { x: number; from: number; moved: boolean } | null = null;
+  let swallow = false;
+  stack.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, from: spin.x, moved: false }; });
+  addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 6 && !drag.moved) { drag.moved = true; stack.classList.add('is-drag'); }
+    if (drag.moved) target = drag.from - dx / (stack.offsetWidth * 0.42);
+  });
+  addEventListener('pointerup', () => {
+    if (!drag) return;
+    if (drag.moved) { swallow = true; select(Math.round(target)); target = Math.round(target); }
+    stack.classList.remove('is-drag');
+    drag = null;
+  });
+  sheets.forEach((b, i) => b.addEventListener('click', (e) => {
+    if (swallow) { swallow = false; e.preventDefault(); return; }
+    // Turn to the clicked card from where the carousel stands now
+    target = i + n * Math.round((spin.x - i) / n);
+    select(i);
+  }));
+  root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) =>
+    b.addEventListener('click', () => select(Math.round(target) + Number(b.dataset.step))));
+  stack.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const i = Math.round(target) + (e.key === 'ArrowRight' ? 1 : -1);
+      select(i);
+      sheets[((i % n) + n) % n].focus();
+    }
   });
 
   whenVisible(root, () => {
     root.classList.add('is-in');
     setTimeout(() => root.classList.add('is-ready'), 1800);
   });
+
+  const STEP = 34; // degrees between cards on the arc
   tickWhileVisible(root, (t) => {
     if (!still) s.step(pointer.inside ? pointer.nx : 0, pointer.inside ? pointer.ny : 0);
+    if (still) spin.x = target; else spin.step(target);
+    const w = sheets[0].offsetWidth;
+    const R = w * 1.25;
     sheets.forEach((b, k) => {
-      const d = Number(b.dataset.depth);
-      const bob = still ? 0 : Math.sin(t * 0.5 + k * 0.7) * (1.5 + k);
-      // Parallax in front, then a small shared tilt so the thickness always shows
-      glass[k].update(`translate(${(s.x * d).toFixed(1)}px, ${(s.y * d + bob).toFixed(1)}px)`, s.x * 5, -s.y * 4 + 4);
+      // Signed offset from the front, wrapped into -n/2 .. n/2
+      let rel = k - spin.x;
+      rel -= n * Math.round(rel / n);
+      const a = rel * STEP * (Math.PI / 180);
+      const x = Math.sin(a) * R * 1.1;
+      const z = (Math.cos(a) - 1) * R;
+      const far = Math.abs(rel);
+      b.style.zIndex = String(100 - Math.round(far * 10));
+      b.style.setProperty('--o', String(Math.max(0, Math.min(1, 1.9 - far)).toFixed(3)));
+      b.style.pointerEvents = far > 1.6 ? 'none' : '';
+      b.tabIndex = Math.round(far * 10) === 0 ? 0 : -1;
+      const bob = still ? 0 : Math.sin(t * 0.5 + k * 1.3) * 2;
+      glass[k].update(`translate3d(${x.toFixed(1)}px, ${bob.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(rel * STEP * 0.9).toFixed(2)}deg)`, s.x * 4, -s.y * 3 + 2);
     });
     blobs.forEach((b) => {
       const z = Number(b.dataset.blob);
-      b.style.transform = `translate(${(-s.x * z).toFixed(1)}px, ${(-s.y * z * 0.7).toFixed(1)}px)`;
+      b.style.transform = `translate(${(-s.x * z - (spin.x - target) * 30).toFixed(1)}px, ${(-s.y * z * 0.7).toFixed(1)}px)`;
     });
   });
 </script>

@@ -16,26 +16,30 @@ export interface GlassOptions {
   tilt?: number;
   /** Lift toward the viewer on hover, in px */
   lift?: number;
+  /** Upward travel on hover, in px, so a panel in a stack clears the ones in front */
+  rise?: number;
 }
 
 export interface Glass {
   /** Call once per frame. base: extra transform in front (parallax), bx/by: ambient tilt in degrees */
   update(base?: string, bx?: number, by?: number): void;
   readonly hover: boolean;
+  /** Push the panel back while another one has the focus */
+  recede(on: boolean): void;
 }
 
 const still = reducedMotion();
 
-export function glass3d(el: HTMLElement, { depth = 14, tilt = 9, lift = 34 }: GlassOptions = {}): Glass {
+export function glass3d(el: HTMLElement, { depth = 14, tilt = 9, lift = 34, rise = 0 }: GlassOptions = {}): Glass {
   el.classList.add('g3');
   const face = el.querySelector<HTMLElement>('.g3-face')!;
   const layers = Math.max(3, Math.round(depth / 2.2));
-  const back = document.createElement('span');
-  back.className = 'g3-body';
-  back.setAttribute('aria-hidden', 'true');
-  back.innerHTML = '<span class="g3-shadow"></span>' +
+  const body = document.createElement('span');
+  body.className = 'g3-body';
+  body.setAttribute('aria-hidden', 'true');
+  body.innerHTML = '<span class="g3-shadow"></span>' +
     Array.from({ length: layers }, (_, i) => `<span class="g3-layer" style="--z:${(-((i + 1) / layers) * depth).toFixed(1)}px;--t:${((i + 1) / layers).toFixed(2)}"></span>`).join('');
-  el.prepend(back);
+  el.prepend(body);
   const fx = document.createElement('span');
   fx.className = 'g3-fx';
   fx.setAttribute('aria-hidden', 'true');
@@ -47,21 +51,25 @@ export function glass3d(el: HTMLElement, { depth = 14, tilt = 9, lift = 34 }: Gl
   const up = new Spring1(0, 0.07, 0.74);
   const press = new Spring1(0, 0.2, 0.6);
   const glare = new Spring2(50, 30, 0.12, 0.7);
-  let down = false;
+  const back = new Spring1(0, 0.06, 0.78);
+  let down = false, receding = false;
   el.addEventListener('pointerdown', () => { down = true; });
   addEventListener('pointerup', () => { down = false; });
   el.style.setProperty('--depth', `${depth}px`);
 
   return {
     get hover() { return p.inside; },
+    recede(on) { receding = on; },
     update(base = '', bx = 0, by = 0) {
       const on = p.inside && !still;
       rot.step(on ? -p.ny * tilt + by : by, on ? p.nx * tilt + bx : bx);
       const h = up.step(on ? 1 : 0);
       const s = press.step(down && p.inside ? 1 : 0);
+      const r = back.step(receding && !still ? 1 : 0);
       glare.step(on ? (p.nx * 0.5 + 0.5) * 100 : 50 + bx * 4, on ? (p.ny * 0.5 + 0.5) * 100 : 30 - by * 4);
-      el.style.transform = `${base} translateZ(${(h * lift - s * 12).toFixed(1)}px) rotateX(${rot.x.toFixed(2)}deg) rotateY(${rot.y.toFixed(2)}deg) scale(${(1 - s * 0.015).toFixed(4)})`;
+      el.style.transform = `${base} translate3d(0, ${(-h * rise + r * 8).toFixed(1)}px, ${(h * lift - s * 12 - r * 36).toFixed(1)}px) rotateX(${rot.x.toFixed(2)}deg) rotateY(${rot.y.toFixed(2)}deg) scale(${(1 - s * 0.015).toFixed(4)})`;
       el.style.setProperty('--h', Math.max(0, h).toFixed(3));
+      el.style.setProperty('--r', Math.max(0, r).toFixed(3));
       el.style.setProperty('--gx', `${glare.x.toFixed(1)}%`);
       el.style.setProperty('--gy', `${glare.y.toFixed(1)}%`);
       // Rim colours rotate with the light direction
