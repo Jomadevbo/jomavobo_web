@@ -1,22 +1,23 @@
 import { onTick, reducedMotion } from './motion';
 
 /**
- * The backdrop: a lake made of binary. Scattered 0s and 1s are the water.
+ * The backdrop: a deep field of data. Scattered 0s and 1s trace slow drifting contour lines of a
+ * smooth, domain-warped field; nothing else, no wall of binary.
  *
- * Underneath is a height field: slow swells, fine ripples, and ring waves dropped into it (the
- * pointer drags a wake across the water, a card breaking the surface sends rings out). The
- * digits draw that surface two ways: dim digits trace the wave crests as contour lines, and
- * bright digits flash where the surface tilts toward a low warm light, so the water glitters.
- * Near the pointer a soft light with an irregular edge lifts the field a little.
+ * It has depth: a far layer of small, dim digits moves slowly with the scroll, a near layer of
+ * larger ones moves faster, so the page reads as floating above data it can sink into (deck.ts
+ * sinks the cards into it). Near the pointer a soft light with an irregular edge lifts the near
+ * layer and reveals a few more digits; it fades out with no hard edge.
  *
- * The field is evaluated once per cell into a grid (normals from neighbouring cells); digits are
- * stamped from a small atlas. About 24 fps, with the pointer easing every frame.
+ * Digits are stamped from a small atlas, about 24 fps, with the pointer easing every frame.
  */
-export interface Lake { ripple(x: number, y: number, strength?: number): void }
+type Layer = { cw: number; lh: number; fs: number; parallax: number; alpha: number; freq: number; seed: number; lit: boolean };
+const LAYERS: Layer[] = [
+  { cw: 10, lh: 12, fs: 8, parallax: 0.07, alpha: 0.55, freq: 1.4, seed: 7, lit: false },
+  { cw: 15, lh: 17, fs: 11, parallax: 0.18, alpha: 1, freq: 1, seed: 0, lit: true }
+];
 
-const MAX_RIPPLES = 32;
-
-export function startBits(): Lake {
+export function startBits() {
   const still = reducedMotion();
   const canvas = document.createElement('canvas');
   canvas.className = 'bits';
@@ -24,60 +25,43 @@ export function startBits(): Lake {
   document.body.prepend(canvas);
   const ctx = canvas.getContext('2d')!;
 
-  const CW = 14, LH = 16, FS = 11;
-  let W = 0, H = 0, dpr = 1, cols = 0, rows = 0;
-  let field = new Float32Array(0);
+  let W = 0, H = 0, dpr = 1;
   let accent = '#d0683a';
-  let atlas: HTMLCanvasElement = document.createElement('canvas');
-  const SW = CW + 8, SH = LH + 8;
+  const atlases: HTMLCanvasElement[] = [];
 
-  function buildAtlas() {
-    atlas = document.createElement('canvas');
-    atlas.width = Math.ceil(SW * 2 * dpr); atlas.height = Math.ceil(SH * 3 * dpr);
-    const g = atlas.getContext('2d')!;
+  function buildAtlas(l: Layer) {
+    const a = document.createElement('canvas');
+    const sw = l.cw + 8, sh = l.lh + 8;
+    a.width = Math.ceil(sw * 2 * dpr); a.height = Math.ceil(sh * 2 * dpr);
+    const g = a.getContext('2d')!;
     g.scale(dpr, dpr);
-    g.font = `500 ${FS}px "IBM Plex Mono", ui-monospace, monospace`;
+    g.font = `500 ${l.fs}px "IBM Plex Mono", ui-monospace, monospace`;
     g.textBaseline = 'middle'; g.textAlign = 'center';
-    // Rows: dim water, warm glint, category accent
-    [['rgb(150, 190, 196)', 0], ['rgb(255, 228, 190)', 7], [accent, 6]].forEach(([c, blur], row) => ['0', '1'].forEach((ch, col) => {
-      g.shadowColor = c as string; g.shadowBlur = blur as number; g.fillStyle = c as string;
-      g.fillText(ch, col * SW + SW / 2, row * SH + SH / 2);
+    ['rgb(240, 228, 208)', accent].forEach((c, row) => ['0', '1'].forEach((ch, col) => {
+      g.shadowColor = c; g.shadowBlur = l.lit ? 5 : 0; g.fillStyle = c;
+      g.fillText(ch, col * sw + sw / 2, row * sh + sh / 2);
     }));
+    return a;
   }
+  const buildAtlases = () => LAYERS.forEach((l, i) => { atlases[i] = buildAtlas(l); });
 
   function build() {
     W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    cols = Math.ceil(W / CW) + 2; rows = Math.ceil(H / LH) + 3;
-    field = new Float32Array(cols * rows);
     accent = getComputedStyle(document.documentElement).getPropertyValue('--cat').trim() || accent;
-    buildAtlas();
+    buildAtlases();
   }
   addEventListener('resize', build);
   build();
-  document.fonts?.ready.then(buildAtlas);
+  document.fonts?.ready.then(buildAtlases);
   new MutationObserver(() => {
     const a = getComputedStyle(document.documentElement).getPropertyValue('--cat').trim();
-    if (a && a !== accent) { accent = a; buildAtlas(); }
+    if (a && a !== accent) { accent = a; buildAtlases(); }
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
 
-  // Ring waves in screen space: x, y, start time, strength
-  const rips = new Float32Array(MAX_RIPPLES * 4);
-  let nextRip = 0, now = 0;
-  const lake: Lake = {
-    ripple(x, y, strength = 1) {
-      rips.set([x, y, now, strength], nextRip * 4);
-      nextRip = (nextRip + 1) % MAX_RIPPLES;
-    }
-  };
-
-  // Pointer, eased; it drops a small ring every few px of travel
-  let tx = -1e4, ty = -1e4, px = -1e4, py = -1e4, on = 0, onT = 0, lx = -1e4, ly = -1e4;
-  addEventListener('pointermove', (e) => {
-    tx = e.clientX; ty = e.clientY; onT = 1;
-    if (px < -1e3) { px = tx; py = ty; }
-    if (e.pointerType !== 'touch' && Math.hypot(tx - lx, ty - ly) > 60) { lx = tx; ly = ty; lake.ripple(tx, ty, 0.3); }
-  }, { passive: true });
+  // Pointer, eased so the light glides instead of jumping
+  let tx = -1e4, ty = -1e4, px = -1e4, py = -1e4, on = 0, onT = 0;
+  addEventListener('pointermove', (e) => { tx = e.clientX; ty = e.clientY; onT = 1; if (px < -1e3) { px = tx; py = ty; } }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => { onT = 0; });
 
   const hash = (x: number, y: number) => {
@@ -87,91 +71,59 @@ export function startBits(): Lake {
   };
   const smooth = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-  // Light direction for the glints (low, from the upper left), as a 2D slope that lights a cell
-  const LX = -0.42, LY = -0.62;
+  function drawLayer(l: Layer, atlas: HTMLCanvasElement, t: number) {
+    const sy = scrollY * l.parallax;
+    const row0 = Math.floor(sy / l.lh), off = sy - row0 * l.lh;
+    const cols = Math.ceil(W / l.cw) + 1, rows = Math.ceil(H / l.lh) + 2;
+    const R = Math.min(280, Math.max(170, W * 0.12));
+    const lightOn = l.lit && on > 0.01;
+    const sw = (l.cw + 8) * dpr, sh = (l.lh + 8) * dpr;
+    const tt = t + l.seed * 13;
+    for (let r = 0; r < rows; r++) {
+      const gy = r + row0;
+      const y = r * l.lh - off;
+      for (let c = 0; c < cols; c++) {
+        const x = c * l.cw;
+        // Domain-warped waves of the field (not water: they only set where the contour lines run)
+        const u = c * 0.045 * l.freq, v = gy * 0.06 * l.freq;
+        const wu = u + 0.8 * Math.sin(v * 0.9 + tt * 0.05) + 0.4 * Math.sin(u * 0.7 - tt * 0.04);
+        const wv = v + 0.8 * Math.sin(u * 0.8 - tt * 0.045);
+        const f = Math.sin(wu * 1.3 + tt * 0.06) + Math.sin(wv * 1.1 - tt * 0.05) + 0.6 * Math.sin((wu + wv) * 0.7);
+        const band = f * 2.2;
+        const dc = Math.abs(band - Math.round(band));
+        let a = smooth(0.11, 0.015, dc) * 0.12;
+        let lit = 0;
+        if (lightOn) {
+          const dx = x + l.cw / 2 - px, dy = y + l.lh / 2 - py, d2 = dx * dx + dy * dy;
+          if (d2 < R * R * 2.3) {
+            const ang = Math.atan2(dy, dx);
+            const wob = 1 + 0.18 * Math.sin(ang * 3 + t * 0.7) + 0.1 * Math.sin(ang * 5 - t * 1.1 + 2) + 0.07 * Math.sin(ang * 2 + t * 0.4);
+            lit = 1 - smooth(0, 1.1, Math.sqrt(d2) / (R * wob));
+            lit *= lit * on;
+          }
+        }
+        const h = hash(c + l.seed * 1000, gy);
+        if (lit > 0) a = Math.max(a * (1 + lit * 3.2), h < lit * 0.5 ? lit * 0.5 : 0);
+        if (a < 0.012) continue;
+        const flip = hash(c, gy + Math.floor(t * 0.4 + h * 7)) < 0.5 ? 0 : 1;
+        const acc = h > 0.965 && dc < 0.08 ? 1 : 0;
+        ctx.globalAlpha = Math.min(0.85, a * l.alpha * (acc ? 2.2 : 1));
+        ctx.drawImage(atlas, flip * sw, acc * sh, sw, sh, (x - 4) * dpr, (y - 4) * dpr, sw, sh);
+      }
+    }
+  }
 
   let last = -1;
   function draw(t: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const sy = scrollY * 0.18;
-    const row0 = Math.floor(sy / LH), off = sy - row0 * LH;
-
-    // Live ripples, with their current crest radius
-    const live: number[] = [];
-    for (let k = 0; k < MAX_RIPPLES; k++) {
-      const s = rips[k * 4 + 3], age = t - rips[k * 4 + 2];
-      if (s <= 0 || age < 0 || age > 5) continue;
-      live.push(rips[k * 4], rips[k * 4 + 1], age * 130, Math.exp(-age * 0.75) * s, age);
-    }
-
-    // Height of every cell
-    for (let r = 0; r < rows; r++) {
-      const gy = r + row0, y = r * LH - off;
-      for (let c = 0; c < cols; c++) {
-        const x = c * CW;
-        const u = c * 0.09, v = gy * 0.11;
-        let h = Math.sin(u * 0.9 + v * 0.55 + t * 0.55) * 0.5
-          + Math.sin(-u * 0.5 + v * 0.95 - t * 0.7) * 0.32
-          + Math.sin(u * 1.9 - v * 0.6 + t * 0.95 + Math.sin(u * 0.4 + t * 0.2) * 1.5) * 0.2
-          + Math.sin(u * 3.1 + v * 2.3 - t * 1.4 + Math.sin(v * 0.7 + t * 0.3) * 2) * 0.1;
-        for (let k = 0; k < live.length; k += 5) {
-          const dx = x - live[k], dy = y - live[k + 1];
-          const dd = Math.sqrt(dx * dx + dy * dy) - live[k + 2];
-          if (dd < -120 || dd > 120) continue;
-          h += Math.cos(dd * 0.075) * Math.exp(-(dd * dd) / (1800 + live[k + 4] * 1500)) * live[k + 3] * 1.3;
-        }
-        field[r * cols + c] = h;
-      }
-    }
-
-    const R = Math.min(280, Math.max(180, W * 0.13));
-    const lightOn = on > 0.01;
-    const sw = SW * dpr, shh = SH * dpr;
-    for (let r = 1; r < rows - 1; r++) {
-      const gy = r + row0, y = r * LH - off;
-      for (let c = 1; c < cols - 1; c++) {
-        const i = r * cols + c, h = field[i];
-        const x = c * CW;
-        // Slope from the neighbours; glints where the slope faces the light
-        const gx = (field[i + 1] - field[i - 1]) * 0.5, gyy = (field[i + cols] - field[i - cols]) * 0.5;
-        const facing = -(gx * LX + gyy * LY) * 15;
-        const glint = smooth(0.6, 1.1, facing);
-        // Halftone shading: flanks facing the light are brighter and denser, the others thin out
-        const shade = Math.min(1, Math.max(0, 0.5 + facing * 0.5));
-        const hh0 = hash(c * 3 + 1, gy * 7 + 2);
-        if (hh0 > 0.12 + shade * 0.75 && glint < 0.05) continue;
-        // Crests as faint contour lines
-        const band = h * 2.4;
-        const crest = smooth(0.1, 0.02, Math.abs(band - Math.round(band))) * 0.06;
-        let a = 0.02 + shade * shade * shade * 0.22 + crest + glint * 0.42;
-        let lit = 0;
-        if (lightOn) {
-          const dx = x + CW / 2 - px, dy = y + LH / 2 - py, d2 = dx * dx + dy * dy;
-          if (d2 < R * R * 2.3) {
-            const ang = Math.atan2(dy, dx);
-            const wob = 1 + 0.18 * Math.sin(ang * 3 + t * 0.7) + 0.1 * Math.sin(ang * 5 - t * 1.1 + 2);
-            lit = 1 - smooth(0, 1.1, Math.sqrt(d2) / (R * wob));
-            lit *= lit * on;
-          }
-        }
-        const hh = hash(c, gy);
-        if (lit > 0) a = Math.max(a * (1 + lit * 2.5), hh < lit * 0.35 ? lit * 0.4 : 0);
-        if (a < 0.015) continue;
-        // Bright glints get the warm digit, a few on the crests the accent
-        const kind = glint > 0.35 ? 1 : hh > 0.975 && crest > 0.05 ? 2 : 0;
-        const bit = hash(c, gy + Math.floor(t * 0.5 + hh * 9)) < 0.5 ? 0 : 1;
-        ctx.globalAlpha = Math.min(0.9, kind === 0 ? a : a * 1.2);
-        ctx.drawImage(atlas, bit * sw, kind * shh, sw, shh, (x - 4) * dpr, (y - 4) * dpr, sw, shh);
-      }
-    }
+    LAYERS.forEach((l, i) => drawLayer(l, atlases[i], t));
     ctx.globalAlpha = 1;
   }
 
-  if (still) { draw(0); addEventListener('scroll', () => draw(0), { passive: true }); return lake; }
+  if (still) { draw(0); addEventListener('scroll', () => draw(0), { passive: true }); return; }
   let prev = 0;
   onTick((t) => {
-    now = t;
     const dt = Math.min(0.1, prev ? t - prev : 1 / 60);
     prev = t;
     px += (tx - px) * (1 - Math.exp(-dt * 7)); py += (ty - py) * (1 - Math.exp(-dt * 7));
@@ -180,5 +132,4 @@ export function startBits(): Lake {
     last = t;
     draw(t);
   });
-  return lake;
 }
