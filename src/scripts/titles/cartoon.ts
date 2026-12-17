@@ -29,7 +29,7 @@ function shade(hex: string, k: number) {
 
 type Letter = {
   ch: string; x: number; base: number; w: number; pad: number; sw: number; sh: number;
-  ground: number; shadow: HTMLCanvasElement; border: HTMLCanvasElement; bodies: HTMLCanvasElement[]; shine: HTMLCanvasElement; inner: HTMLCanvasElement; dot: string;
+  ground: number; dotC: HTMLCanvasElement; shadow: HTMLCanvasElement; border: HTMLCanvasElement; bodies: HTMLCanvasElement[]; shine: HTMLCanvasElement; inner: HTMLCanvasElement; dot: string;
 };
 
 export const cartoon: TitleMode = (host, heading, { still }) => {
@@ -45,6 +45,7 @@ export const cartoon: TitleMode = (host, heading, { still }) => {
   // Per letter motion: height above the ground, vertical speed, squash (positive flattens) and its speed
   type Body = { y: number; vy: number; sq: number; sv: number; drop: number; hop: number };
   let bodies: Body[] = [];
+  let lastFrame = -1, lastDots = -1;
   let born = -1, lastT = -1, nextWave = 0, sweepAt = 3;
   // Sparks thrown out sideways on landing
   const sparks: { x: number; y: number; vx: number; vy: number; life: number; r: number }[] = [];
@@ -131,7 +132,7 @@ export const cartoon: TitleMode = (host, heading, { still }) => {
       const [inner, ig] = mk(sw, sh);
       ig.fillStyle = '#000'; glyph(ig);
       ig.globalCompositeOperation = 'destination-out'; ig.lineJoin = 'round'; ig.lineWidth = lw; ig.font = font; ig.strokeText(ch, ox, oy);
-      letters.push({ ch, ground: base, x: r.left - hb.left + PAD - pad, base: base - oy, w: gw, pad, sw, sh, shadow, border, bodies, shine, inner, dot: shade(fill, 0.32) });
+      letters.push({ ch, ground: base, dotC: mk(sw, sh)[0], x: r.left - hb.left + PAD - pad, base: base - oy, w: gw, pad, sw, sh, shadow, border, bodies, shine, inner, dot: shade(fill, 0.32) });
     }
     // Sparkles sit just outside the letters: above the first and last few, beside the ends
     const first = letters[0], last = letters[letters.length - 1];
@@ -144,12 +145,16 @@ export const cartoon: TitleMode = (host, heading, { still }) => {
       { x: last.x + last.sw - last.pad + size * 0.12, y: mid + size * 0.05, r: size * 0.04, ph: 5.2, sp: 1.6 }
     ];
     const maxW = Math.max(...letters.map((l) => l.sw)), maxH = Math.max(...letters.map((l) => l.sh));
+    // New letter canvases need their dots right away
+    lastDots = -1;
     scratch.width = Math.ceil(maxW * dpr); scratch.height = Math.ceil(maxH * dpr);
   }
 
+  /** Rasterises a letter's comic dots into its own canvas (called about 10 times a second) */
   function dots(l: Letter, t: number, lx: number) {
+    const sctx = l.dotC.getContext('2d')!;
     sctx.setTransform(1, 0, 0, 1, 0, 0);
-    sctx.clearRect(0, 0, scratch.width, scratch.height);
+    sctx.clearRect(0, 0, l.dotC.width, l.dotC.height);
     sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     sctx.fillStyle = l.dot;
     const sp = Math.max(6, size * 0.045);
@@ -256,6 +261,11 @@ export const cartoon: TitleMode = (host, heading, { still }) => {
 
   return {
     frame(t) {
+      // Animated on twos: 30 frames a second is smooth enough for cartoon motion and halves the work
+      if (!still && t - lastFrame < 1 / 31) return;
+      lastFrame = t;
+      const freshDots = lastDots < 0 || (!still && t - lastDots > 0.1);
+      if (freshDots) lastDots = t;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const boil = still ? 0 : Math.floor(t * 8) % 3;
@@ -295,10 +305,10 @@ export const cartoon: TitleMode = (host, heading, { still }) => {
       }
       ctx.globalAlpha = 1;
       letters.forEach((l, i) => {
-        dots(l, t, l.x);
+        if (freshDots) dots(l, t, l.x);
         place(l, i);
         ctx.drawImage(l.bodies[(boil + i) % 3], l.x, l.base, l.sw, l.sh);
-        ctx.drawImage(scratch, 0, 0, l.sw * dpr, l.sh * dpr, l.x, l.base, l.sw, l.sh);
+        ctx.drawImage(l.dotC, l.x, l.base, l.sw, l.sh);
         ctx.globalAlpha = 0.85;
         ctx.drawImage(l.shine, l.x, l.base, l.sw, l.sh);
         ctx.globalAlpha = 1;

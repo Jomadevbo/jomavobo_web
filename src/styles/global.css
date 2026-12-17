@@ -125,7 +125,7 @@ img, svg { display: block; }
 /* Sections as a vertical carousel of rounded cards (src/scripts/deck.ts) over a field of binary (src/scripts/bits.ts) */
 :root { --gutter: clamp(10px, 2vw, 40px); --card-r: clamp(18px, 1.8vw, 32px); }
 /* Greyish blue backdrop */
-html, body { background: #2a323c; }
+html, body { background: #161a20; }
 .bits { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
 /* Card width is measured on main itself (container units exclude the scrollbar, unlike vw),
    and the content column inside each card is centred against that width */
@@ -138,5 +138,6 @@ main { position: relative; z-index: 1; container-type: inline-size;
 /* Presentation stage: the cards sit on it, the scroll length of main drives them (deck.ts) */
 .deck-stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: clip; }
 /* The stage owns placement: components give their sections position: relative, this must win */
+.deck-dim { position: absolute; inset: 0; background: #07090c; opacity: 0; pointer-events: none; }
 .deck-stage > .card { position: absolute !important; top: 0 !important; left: 0; right: 0; margin: 0 auto !important; transform-origin: 50% 30%; }
 

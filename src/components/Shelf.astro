@@ -284,6 +284,19 @@ const data: ShelfData = {
   }
   commands.addEventListener('edit-room', openEditor);
 
+  // Open a book from elsewhere on the page (the project index): show the shelf, turn to the right
+  // category, then take the book out once the camera got there
+  commands.addEventListener('open-book', async (e) => {
+    const id = (e as CustomEvent<string>).detail;
+    const p = data.projects.find((x) => x.id === id);
+    if (!p) return;
+    category.set(p.category as CategoryId);
+    root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const room = await ensureRoom();
+    if (!room) return;
+    setTimeout(() => room.openProject(id), 900);
+  });
+
   // Load Three.js only when the shelf comes close to the viewport
   if (new URLSearchParams(location.search).has('edit')) openEditor();
   else {

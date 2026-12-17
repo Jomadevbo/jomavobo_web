@@ -150,7 +150,8 @@ export function asciiOrbit(host: HTMLElement, bodies: Body[], total: number, opt
       bodies.forEach((b, i) => { angles[i] += b.speed * speed * dt; spins[i] += (0.5 + i * 0.12) * dt; });
       moonA += 1.6 * speed * dt;
     }
-    if (!still && t - lastDraw < 1 / 30) return;
+    // 15 fps: plenty for a terminal look, and half the glyph stamping of 30
+    if (!still && t - lastDraw < 1 / 15) return;
     lastDraw = t;
 
     ci.fill(0); depth.fill(-1e9);

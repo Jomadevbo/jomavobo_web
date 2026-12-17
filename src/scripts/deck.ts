@@ -3,10 +3,11 @@ import { reducedMotion } from './motion';
 /**
  * The page as a presentation. The cards sit on a fixed stage in the middle of the window, and
  * scrolling no longer moves through space: it drives the hand over from one card to the next.
- * The card on stage steps back (fades, shrinks a little, drifts up), then the next one is
- * presented (rises a little, grows to full size, fades in). When the scrolling stops between two
- * cards, it settles on the nearer one. A card taller than the window is read by panning through it
- * before the hand over starts.
+ * The next card opens out of the middle of the window like an iris (a rounded window that grows
+ * to the full card) while settling from a slight zoom; the card behind steps back and darkens.
+ * The hand over follows the scroll position directly, so it can stop anywhere and every in
+ * between state is a clean picture; nothing snaps. A card taller than the window is read by
+ * panning through it before the hand over starts.
  *
  * The document keeps a normal scroll length (main is as tall as the whole show), so the scrollbar,
  * keys and touch work as usual. Links to #ids and scrollIntoView on anything inside a card are
@@ -21,6 +22,11 @@ export function startDeck(sections: HTMLElement[]) {
   const stage = document.createElement('div');
   stage.className = 'deck-stage';
   main.prepend(stage);
+  // Darkens the card that steps back; sits between it and the card that opens over it
+  const dim = document.createElement('div');
+  dim.className = 'deck-dim';
+  dim.setAttribute('aria-hidden', 'true');
+  stage.append(dim);
   for (const s of sections) { s.classList.add('card'); stage.append(s); }
   const still = reducedMotion();
 
@@ -49,14 +55,12 @@ export function startDeck(sections: HTMLElement[]) {
   /** Scroll offset where card i is shown at the top of its hold */
   const startOf = (i: number) => mainTop + segs[i].start;
 
-  function place(s: HTMLElement, y: number, scale = 1, opacity = 1) {
+  function place(s: HTMLElement, y: number, scale = 1, clip = '') {
     s.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)${scale !== 1 ? ` scale(${scale.toFixed(4)})` : ''}`;
-    s.style.opacity = opacity >= 0.999 ? '' : opacity.toFixed(3);
-    s.style.visibility = opacity <= 0.001 ? 'hidden' : '';
+    s.style.clipPath = clip;
   }
 
   let queued = false;
-  let state = { i: 0, p: 0 };
   function update() {
     queued = false;
     const vh = innerHeight;
@@ -68,29 +72,35 @@ export function startDeck(sections: HTMLElement[]) {
       if (y < sg.start + sg.hold || k === segs.length - 1) { i = k; inHold = clamp01((y - sg.start) / Math.max(1, sg.hold)); p = 0; break; }
       if (y < sg.start + sg.hold + trans) { i = k; inHold = 1; p = (y - sg.start - sg.hold) / trans; break; }
     }
-    state = { i, p };
+    const e = ease(clamp01(p));
+    dim.style.opacity = (e * 0.6).toFixed(3);
+    dim.style.zIndex = '2';
     sections.forEach((s, k) => {
       const sg = segs[k];
       // Panning through a tall card: it starts at the top and ends with its bottom in view
       const panY = sg.pan > 0 ? -sg.pan * clamp01((k === i ? inHold : k < i ? 1 : 0) * 1.15 - 0.075) : 0;
       if (k === i) {
-        const e = ease(clamp01(p / 0.5));
-        place(s, gutter + panY - e * vh * 0.05, 1 - e * 0.06, 1 - e);
-        s.style.zIndex = '2';
+        // Steps back: a little smaller, darkened by the layer above it
+        place(s, gutter + panY, 1 - e * 0.07);
+        s.style.zIndex = '1';
+        delete s.dataset.covered;
+      } else if (k === i + 1 && p > 0) {
+        // Opens as a rounded window from the middle of what will be visible of it
+        const w = s.offsetWidth, h = s.offsetHeight, view = Math.min(h, vh - gutter * 2);
+        const t = 1 - e, cy = view / 2;
+        const clip = t > 0.001
+          ? `inset(${(cy * t).toFixed(1)}px ${(w / 2 * t).toFixed(1)}px ${((h - cy) * t).toFixed(1)}px ${(w / 2 * t).toFixed(1)}px round var(--card-r))`
+          : '';
+        place(s, gutter, 1 + t * 0.08, clip);
+        s.style.zIndex = '3';
         delete s.dataset.covered;
       } else if (k === i + 1) {
-        const q = ease(clamp01((p - 0.45) / 0.55));
-        if (q > 0) {
-          place(s, gutter + (1 - q) * vh * 0.07, 0.95 + q * 0.05, q);
-          delete s.dataset.covered;
-        } else {
-          // Waiting just below the window, out of sight
-          place(s, vh * 1.1, 1, 1);
-          s.dataset.covered = '1';
-        }
-        s.style.zIndex = '3';
+        // Waiting just below the window, out of sight
+        place(s, vh * 1.1);
+        s.style.zIndex = '1';
+        s.dataset.covered = '1';
       } else {
-        place(s, k < i ? -vh * 2.5 : vh * 2.5, 1, 1);
+        place(s, k < i ? -vh * 2.5 : vh * 2.5);
         s.style.zIndex = '1';
         s.dataset.covered = '1';
       }
@@ -98,23 +108,7 @@ export function startDeck(sections: HTMLElement[]) {
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
 
-  // Settle on the nearer card when the scrolling stops mid hand over
-  let idle = 0, settling = false;
-  // ?nosnap turns settling off (for checking single frames of a hand over)
-  const snap = !new URLSearchParams(location.search).has('nosnap');
-  addEventListener('scroll', () => {
-    queue();
-    clearTimeout(idle);
-    if (settling || !snap) return;
-    idle = window.setTimeout(() => {
-      const { i, p } = state;
-      if (p <= 0.001 || p >= 0.999 || i >= segs.length - 1) return;
-      const target = p < 0.5 ? startOf(i) + segs[i].hold : startOf(i + 1);
-      settling = true;
-      scrollTo({ top: target, behavior: still ? 'auto' : 'smooth' });
-      setTimeout(() => { settling = false; }, 700);
-    }, 160);
-  }, { passive: true });
+  addEventListener('scroll', queue, { passive: true });
 
   /** Show the card that contains this element */
   function go(el: Element, smooth = true) {
