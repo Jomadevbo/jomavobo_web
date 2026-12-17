@@ -1,4 +1,3 @@
-import { chromatic } from './chromatic';
 
 /**
  * Turns a heading into an extruded block of particles. The heading stays in the DOM for layout, selection and screen
@@ -51,7 +50,6 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
   canvas.setAttribute('aria-hidden', 'true');
   host.append(canvas);
   const ctx = canvas.getContext('2d')!;
-  const ca = chromatic('source-over', 0.55);
   const PAD = 120; // particles may fly this far outside the heading box
 
   let n = 0, size = 3, layers = 0, spacing = 0;
@@ -161,8 +159,7 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
     get count() { return n; },
     resample: sample,
     /** t: seconds, p: pusher in coordinates of the host element */
-    /** aberration: fringe offset in CSS pixels (red one way, blue the other) */
-    frame(t: number, p: Pusher | null, view: View = { rx: 0, ry: 0 }, aberration = { x: 0, y: 0 }) {
+    frame(t: number, p: Pusher | null, view: View = { rx: 0, ry: 0 }) {
       if (!n) return 0;
       // Rotation about the centre of the word, perspective toward the viewer
       const ax_ = view.rx * Math.PI / 180, ay_ = view.ry * Math.PI / 180;
@@ -263,16 +260,23 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
         }
       }
 
-      // Draw into the aberration scene; it is composited onto the visible canvas at the end
-      const g = ca.begin(canvas);
+      const g = ctx;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, canvas.width, canvas.height);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       const s = size;
       // Halftone: every particle is a round dot; its radius carries the tone (big in shade, small in light)
       const cell = s * SOLID / 2;
       const TAU = Math.PI * 2;
       const dot = (cx: number, cy: number, rad: number) => { g.moveTo(cx + rad, cy); g.arc(cx, cy, rad, 0, TAU); };
-      // A slow diagonal wave runs through the dots, like light moving over a printed sheet
-      const wave = (i: number) => (still ? 1 : 0.86 + 0.14 * Math.sin((hx[i] * 0.9 + hy[i] * 0.5) / (s * 7) - t * 2.2));
+      // Halftone animation: two slow waves cross the word and swell and shrink the dots, like
+      // light moving over a printed sheet. Sizes range from small specks to closed tone.
+      const wave = (i: number) => {
+        if (still) return 1;
+        const a = Math.sin((hx[i] * 0.9 + hy[i] * 0.5) / (s * 6) - t * 1.4);
+        const b = Math.sin((hx[i] * -0.4 + hy[i] * 1.0) / (s * 4.5) + t * 0.9);
+        return 0.62 + 0.38 * (0.6 * a + 0.4 * b);
+      };
 
       // Extrusion first, back to front: outline voxels repeated into the depth, lit next to the face
       for (const list of sides) list.length = 0;
@@ -329,7 +333,6 @@ export function particleWord(heading: HTMLElement, host: HTMLElement, { still = 
           g.fill();
         }
       }
-      ca.composite(ctx, aberration.x * dpr, aberration.y * dpr);
       return disp / n;
     }
   };

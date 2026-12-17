@@ -1,131 +1,149 @@
 import { reducedMotion } from './motion';
 
 /**
- * Page sections as cards that rise out of the data field behind the page, along the depth axis.
+ * The page as a presentation. The cards sit on a fixed stage in the middle of the window, and
+ * scrolling no longer moves through space: it drives the hand over from one card to the next.
+ * The card on stage steps back (fades, shrinks a little, drifts up), then the next one is
+ * presented (rises a little, grows to full size, fades in). When the scrolling stops between two
+ * cards, it settles on the nearer one. A card taller than the window is read by panning through it
+ * before the hand over starts.
  *
- * A card's depth u (0 at the surface, 1 deep) follows its distance from the middle of the window.
- * Deep down a card is small, drawn in toward the middle of the window, soft and veiled by the
- * data in front of it: a dark tint and a scatter of 0s and 1s that thickens with depth. As it
- * rises the veil thins out and the card grows to full size and sharpness. A card scrolled past
- * sinks back the same way. The deeper card always lies behind the shallower one.
- *
- * The veil is one canvas per card, drawn only while the card is below the surface. Layout is
- * untouched (transforms and filters only), so anchors and scrollIntoView keep working.
+ * The document keeps a normal scroll length (main is as tall as the whole show), so the scrollbar,
+ * keys and touch work as usual. Links to #ids and scrollIntoView on anything inside a card are
+ * redirected to "show that card". Cards that are not on stage are moved out of the window, so
+ * lazy loaders and paused animations behave as before (the next card waits just below the window,
+ * which lets the shelf start loading while the card before it is shown).
  */
-const CELL = 14;
-const BG = [16, 14, 11];
+type Seg = { start: number; hold: number; pan: number };
 
 export function startDeck(sections: HTMLElement[]) {
+  const main = sections[0].parentElement as HTMLElement;
+  const stage = document.createElement('div');
+  stage.className = 'deck-stage';
+  main.prepend(stage);
+  for (const s of sections) { s.classList.add('card'); stage.append(s); }
   const still = reducedMotion();
-  const cards = sections.map((s, i) => {
-    s.classList.add('card');
-    const c = document.createElement('canvas');
-    c.className = 'card-veil';
-    c.setAttribute('aria-hidden', 'true');
-    s.append(c);
-    return { s, c, ctx: c.getContext('2d')!, seed: i * 31 + 7, last: '', shown: false, grain: null as Float32Array | null, gw: 0, gh: 0 };
-  });
-  if (still) return;
 
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
-  const AW = CELL + 8;
-  const atlas = document.createElement('canvas');
-  function buildAtlas() {
-    atlas.width = Math.ceil(AW * 2 * dpr); atlas.height = Math.ceil(AW * dpr);
-    const g = atlas.getContext('2d')!;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, AW * 2, AW);
-    g.font = `500 ${CELL - 3}px "IBM Plex Mono", ui-monospace, monospace`;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.shadowColor = '#ffcf9a'; g.shadowBlur = 4; g.fillStyle = 'rgb(242, 230, 210)';
-    ['0', '1'].forEach((ch, k) => g.fillText(ch, k * AW + AW / 2, AW / 2));
-  }
-  buildAtlas();
-  document.fonts?.ready.then(buildAtlas);
-
-  function veil(card: (typeof cards)[number], u: number, t: number) {
-    const key = `${u.toFixed(3)}|${Math.floor(t * 8)}`;
-    if (key === card.last) return;
-    card.last = key;
-    const w = card.s.offsetWidth, h = card.s.offsetHeight;
-    const cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL);
-    if (card.c.width !== Math.ceil(w * dpr) || card.c.height !== Math.ceil(h * dpr)) {
-      card.c.width = Math.ceil(w * dpr); card.c.height = Math.ceil(h * dpr);
-    }
-    if (!card.grain || card.gw !== cols || card.gh !== rows) {
-      card.grain = new Float32Array(cols * rows);
-      for (let i = 0; i < card.grain.length; i++) card.grain[i] = Math.random();
-      card.gw = cols; card.gh = rows;
-    }
-    const { ctx } = card;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    // The water of data in front of the card: darker with depth
-    ctx.fillStyle = `rgba(${BG[0]}, ${BG[1]}, ${BG[2]}, ${(u * 0.82).toFixed(3)})`;
-    ctx.fillRect(0, 0, w, h);
-    // Digits in front: denser and brighter the deeper the card, a slow flicker
-    const sw = AW * dpr, density = u * 0.55;
-    const g = card.grain;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const i = r * cols + c, k = g[i];
-      if (k > density) continue;
-      const bit = (k * 97 + Math.floor(t * 1.5 + k * 11)) % 2 < 1 ? 0 : 1;
-      ctx.globalAlpha = Math.min(0.75, (0.12 + (density - k) * 1.6) * u);
-      ctx.drawImage(atlas, bit * sw, 0, sw, sw, c * CELL - 4, r * CELL - 4, AW, AW);
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  const docTop = (el: HTMLElement) => { let y = 0, e: HTMLElement | null = el; while (e) { y += e.offsetTop; e = e.offsetParent as HTMLElement | null; } return y; };
+  let segs: Seg[] = [];
+  let trans = 0, gutter = 16, mainTop = 0;
+  const ease = (t: number) => t * t * (3 - 2 * t);
   const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-  let queued = false;
 
-  function update(now: number) {
-    queued = false;
-    let active = false;
-    const vh = innerHeight, mid = vh / 2;
-    const t = now / 1000;
-    cards.forEach((card) => {
-      const { s, c } = card;
-      const h = s.offsetHeight, top = docTop(s) - scrollY;
-      const span = Math.min(h, vh) / 2;
-      const a = top + span, b = top + h - span;
-      const d = mid < a ? (a - mid) / vh : mid > b ? -(mid - b) / vh : 0;
-      // Arriving cards rise from 0.9 screens away to the surface at 0.05; passed cards sink from 0.1
-      const u = d > 0 ? clamp01((d - 0.05) / 0.85) : clamp01((-d - 0.1) / 0.8);
-      const eu = u * u * (3 - 2 * u);
-      // Deep cards are drawn toward the middle of the window, so they recede into the screen
-      // instead of just sliding off its edge
-      const centre = top + h / 2;
-      const pull = (mid - centre) * eu * 0.55;
-      s.style.zIndex = String(100 - Math.round(u * 80));
-      s.style.setProperty('--shade', (1 - eu).toFixed(3));
-      if (eu > 0.002) {
-        s.style.transform = `translate3d(0, ${pull.toFixed(1)}px, 0) scale(${(1 - eu * 0.42).toFixed(4)})`;
-        s.style.filter = `blur(${(eu * 2.6).toFixed(2)}px)`;
-      } else if (s.style.transform) {
-        s.style.transform = '';
-        s.style.filter = '';
-      }
-      // Fully sunk cards sit hidden behind the one in focus: no veil needed there
-      const deep = u > 0.004 && u < 0.985 && top + h > -vh && top < vh * 2;
-      if (deep) {
-        c.style.display = 'block';
-        veil(card, eu, t);
-        active = true;
-      } else if (card.shown) {
-        c.style.display = 'none';
-        card.last = '';
-      }
-      card.shown = deep;
-      if (u > 0.97) s.dataset.covered = '1'; else delete s.dataset.covered;
+  function layout() {
+    const vh = innerHeight;
+    gutter = Math.max(10, Math.min(40, innerWidth * 0.02));
+    trans = vh * (still ? 0.4 : 0.85);
+    let y = 0;
+    segs = sections.map((s) => {
+      const pan = Math.max(0, s.offsetHeight - (vh - gutter * 2));
+      const seg = { start: y, hold: vh * 0.25 + pan, pan };
+      y += seg.hold + trans;
+      return seg;
     });
-    // Veils flicker slowly while visible
-    if (active) setTimeout(queue, 120);
+    const total = y - trans + vh;
+    main.style.height = `${Math.ceil(total)}px`;
+    let e: HTMLElement | null = main; mainTop = 0;
+    while (e) { mainTop += e.offsetTop; e = e.offsetParent as HTMLElement | null; }
   }
-  function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
-  addEventListener('scroll', queue, { passive: true });
-  addEventListener('resize', queue);
-  new ResizeObserver(queue).observe(document.body);
-  queue();
+
+  /** Scroll offset where card i is shown at the top of its hold */
+  const startOf = (i: number) => mainTop + segs[i].start;
+
+  function place(s: HTMLElement, y: number, scale = 1, opacity = 1) {
+    s.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)${scale !== 1 ? ` scale(${scale.toFixed(4)})` : ''}`;
+    s.style.opacity = opacity >= 0.999 ? '' : opacity.toFixed(3);
+    s.style.visibility = opacity <= 0.001 ? 'hidden' : '';
+  }
+
+  let queued = false;
+  let state = { i: 0, p: 0 };
+  function update() {
+    queued = false;
+    const vh = innerHeight;
+    const y = scrollY - mainTop;
+    // Which card holds the stage, and how far into the hand over to the next one
+    let i = 0, inHold = 0, p = 0;
+    for (let k = 0; k < segs.length; k++) {
+      const sg = segs[k];
+      if (y < sg.start + sg.hold || k === segs.length - 1) { i = k; inHold = clamp01((y - sg.start) / Math.max(1, sg.hold)); p = 0; break; }
+      if (y < sg.start + sg.hold + trans) { i = k; inHold = 1; p = (y - sg.start - sg.hold) / trans; break; }
+    }
+    state = { i, p };
+    sections.forEach((s, k) => {
+      const sg = segs[k];
+      // Panning through a tall card: it starts at the top and ends with its bottom in view
+      const panY = sg.pan > 0 ? -sg.pan * clamp01((k === i ? inHold : k < i ? 1 : 0) * 1.15 - 0.075) : 0;
+      if (k === i) {
+        const e = ease(clamp01(p / 0.5));
+        place(s, gutter + panY - e * vh * 0.05, 1 - e * 0.06, 1 - e);
+        s.style.zIndex = '2';
+        delete s.dataset.covered;
+      } else if (k === i + 1) {
+        const q = ease(clamp01((p - 0.45) / 0.55));
+        if (q > 0) {
+          place(s, gutter + (1 - q) * vh * 0.07, 0.95 + q * 0.05, q);
+          delete s.dataset.covered;
+        } else {
+          // Waiting just below the window, out of sight
+          place(s, vh * 1.1, 1, 1);
+          s.dataset.covered = '1';
+        }
+        s.style.zIndex = '3';
+      } else {
+        place(s, k < i ? -vh * 2.5 : vh * 2.5, 1, 1);
+        s.style.zIndex = '1';
+        s.dataset.covered = '1';
+      }
+    });
+  }
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+
+  // Settle on the nearer card when the scrolling stops mid hand over
+  let idle = 0, settling = false;
+  // ?nosnap turns settling off (for checking single frames of a hand over)
+  const snap = !new URLSearchParams(location.search).has('nosnap');
+  addEventListener('scroll', () => {
+    queue();
+    clearTimeout(idle);
+    if (settling || !snap) return;
+    idle = window.setTimeout(() => {
+      const { i, p } = state;
+      if (p <= 0.001 || p >= 0.999 || i >= segs.length - 1) return;
+      const target = p < 0.5 ? startOf(i) + segs[i].hold : startOf(i + 1);
+      settling = true;
+      scrollTo({ top: target, behavior: still ? 'auto' : 'smooth' });
+      setTimeout(() => { settling = false; }, 700);
+    }, 160);
+  }, { passive: true });
+
+  /** Show the card that contains this element */
+  function go(el: Element, smooth = true) {
+    const k = sections.findIndex((s) => s.contains(el));
+    if (k < 0) return false;
+    scrollTo({ top: startOf(k), behavior: smooth && !still ? 'smooth' : 'auto' });
+    return true;
+  }
+  // Links to ids inside the cards
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+    if (!a) return;
+    const id = decodeURIComponent(a.getAttribute('href')!.slice(1));
+    const el = id && document.getElementById(id);
+    if (el && go(el)) { e.preventDefault(); history.replaceState(null, '', `#${id}`); }
+  });
+  // scrollIntoView inside a card means: present that card
+  const native = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+    if (stage.contains(this)) { go(this, typeof arg === 'object' ? arg.behavior !== 'auto' : true); return; }
+    native.call(this, arg as ScrollIntoViewOptions);
+  };
+
+  addEventListener('resize', () => { layout(); queue(); });
+  new ResizeObserver(() => { layout(); queue(); }).observe(stage);
+  layout();
+  update();
+  if (location.hash) {
+    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (el) requestAnimationFrame(() => go(el, false));
+  }
 }

@@ -6,99 +6,35 @@ import { CATEGORY_COLORS } from '../lib/categories';
 const posts = (await getCollection('log')).sort((a, b) => b.data.date.getTime() - a.data.date.getTime()).slice(0, 8);
 const projects = await allProjects();
 const colorOf = (id?: string) => { const p = projects.find((x) => x.id === id); return p ? CATEGORY_COLORS[p.data.category].cat : 'var(--trim)'; };
-const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const fmt = (d: Date) => d.toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' });
 ---
-<section class="lc" data-lc>
+<section class="lc" data-lc id="log">
   <Trim />
-  <div class="mono label"><span>Devlog and contact</span><a href="/rss.xml">RSS</a></div>
-  <div class="grid">
-    <div id="log">
-      <h2>Devlog</h2>
-      <ol class="log">
-        {posts.map((p) => (
-          <li id={`log-${p.id}`} style={`--c:${colorOf(p.data.project)}`}>
-            <span class="mono date"><i class="mark" aria-hidden="true"></i>{fmt(p.data.date)}</span>
-            <div><strong>{p.data.title}</strong><p>{p.body}</p></div>
-          </li>
-        ))}
-      </ol>
-    </div>
-
-    <div class="form-wrap">
-    <div class="blobs" aria-hidden="true"><span class="f1"></span><span class="f2"></span><span class="f3"></span></div>
-    <form id="contact" class="glass form" data-form novalidate>
-      <h2>Found a bug or have an idea?</h2>
-      <div class="kinds" role="radiogroup" aria-label="Type">
-        <label><input type="radio" name="kind" value="bug" checked /> <span>Bug</span></label>
-        <label><input type="radio" name="kind" value="idea" /> <span>Idea</span></label>
-        <label><input type="radio" name="kind" value="message" /> <span>Message</span></label>
-      </div>
-      <label class="field"><span class="mono">Project</span>
-        <select name="project"><option value="">General</option>{projects.map((p) => <option value={p.id}>{p.data.title}</option>)}</select>
-      </label>
-      <label class="field"><span class="mono">Message</span><textarea name="message" rows="5" required minlength="3" maxlength="5000"></textarea></label>
-      <label class="field"><span class="mono">Contact (optional)</span><input name="contact" type="text" maxlength="200" autocomplete="email" /></label>
-      <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off" /></label>
-      <div class="send">
-        <button class="btn btn-ink" type="submit">Send</button>
-        <span class="mono status" role="status" data-status></span>
-      </div>
-    </form>
-    </div>
-  </div>
-  <footer class="mono foot"><span>jomavobo, Osnabrück</span><span>{new Date().getFullYear()}</span></footer>
+  <div class="mono label"><span>Devlog</span><a href="/rss.xml">RSS</a></div>
+  <ol class="log">
+    {posts.map((p) => (
+      <li id={`log-${p.id}`} style={`--c:${colorOf(p.data.project)}`}>
+        <span class="mono date"><i class="mark" aria-hidden="true"></i>{fmt(p.data.date)}</span>
+        <div><strong>{p.data.title}</strong><p>{p.body}</p></div>
+      </li>
+    ))}
+  </ol>
+  <footer class="mono foot"><span>jomavobo, Osnabrück</span><a href="/versionen">Alle Versionen</a></footer>
 </section>
 
 <style>
   .lc { position: relative; overflow: hidden; border-top: 1px solid var(--line); padding: 110px var(--pad) 60px;
     background: radial-gradient(50% 50% at 10% 90%, rgba(231, 165, 75, 0.14), transparent 70%), radial-gradient(90% 70% at 80% 20%, var(--cream-hi), var(--cream) 60%); }
-  .label { display: flex; justify-content: space-between; margin-bottom: 48px; }
-  .label a { text-decoration: none; }
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
-  h2 { margin: 0 0 24px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 500; }
-  .log { list-style: none; margin: 0; padding: 0; }
-  .log li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); scroll-margin-top: 40px; }
-  .log strong { font-weight: 500; font-size: 17px; }
+  .label { display: flex; justify-content: space-between; margin-bottom: 40px; }
+  .label a, .foot a { text-decoration: none; }
+  /* Two columns of entries on wide screens, newest first reading down then across */
+  .log { list-style: none; margin: 0; padding: 0; columns: 2 420px; column-gap: 56px; }
+  .log li { break-inside: avoid; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); scroll-margin-top: 40px; }
+  .log strong { font-weight: 500; font-size: 17px; transition: color 0.3s; }
   .log p { margin: 4px 0 0; color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
   .date { display: flex; align-items: center; gap: 10px; }
   .mark { width: 8px; height: 8px; border-radius: 2px; background: var(--c); flex: none; }
-  .log li { transition: background 0.3s; }
   .log li:hover strong { color: var(--c); }
-  .form-wrap { position: relative; }
-  .blobs span { position: absolute; border-radius: 50%; filter: blur(2px); }
-  .f1 { width: 46%; aspect-ratio: 1; right: -6%; top: -8%; background: radial-gradient(circle at 35% 30%, #c9d7f5, var(--blue) 60%, #263e75); }
-  .f2 { width: 30%; aspect-ratio: 1; left: -8%; bottom: 6%; background: radial-gradient(circle at 35% 30%, #e8d6f7, var(--violet) 60%, #53308a); }
-  .f3 { width: 60%; height: 12%; left: 22%; bottom: -3%; border-radius: 6px !important; background: linear-gradient(90deg, var(--amber), var(--rose)); }
-  .form { position: relative; border-radius: 22px; padding: clamp(24px, 4vw, 40px); display: flex; flex-direction: column; gap: 16px; }
-  .form h2 { margin-bottom: 4px; }
-  .kinds { display: flex; gap: 6px; flex-wrap: wrap; }
-  .kinds label { position: relative; }
-  .kinds input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-  .kinds span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(26, 24, 20, 0.2); transition: background 0.2s, color 0.2s; }
-  .kinds input:checked + span { background: var(--cat-deep); color: #fff; border-color: var(--cat-deep); }
-  .kinds input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .field { display: flex; flex-direction: column; gap: 6px; }
-  .field select, .field textarea, .field input { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(26, 24, 20, 0.18); background: rgba(255, 255, 255, 0.7); color: var(--ink); resize: vertical; }
-  .hp { position: absolute; left: -9999px; }
-  .send { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  .status { text-transform: none; }
-  .foot { display: flex; justify-content: space-between; margin-top: 90px; padding-top: 24px; border-top: 1px solid var(--line); }
-  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .log li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+  .foot { display: flex; justify-content: space-between; margin-top: 80px; padding-top: 24px; border-top: 1px solid var(--line); }
+  @media (max-width: 700px) { .log li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 </style>
-
-<script>
-  const form = document.querySelector<HTMLFormElement>('[data-form]')!;
-  const status = form.querySelector<HTMLElement>('[data-status]')!;
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
-    if (String(data.message ?? '').trim().length < 3) { status.textContent = 'Write a few more words.'; return; }
-    status.textContent = 'Sending...';
-    try {
-      const res = await fetch('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
-      const body = await res.json().catch(() => ({}));
-      if (res.ok) { form.reset(); status.textContent = 'Thanks, it arrived.'; }
-      else status.textContent = body.error ?? 'Something went wrong.';
-    } catch { status.textContent = 'No connection, try again.'; }
-  });
-</script>

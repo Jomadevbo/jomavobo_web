@@ -1,7 +1,7 @@
 ---
 title: "Physikus"
 category: tools
-summary: "Circuits, video analysis, mechanics and worksheets for physics class."
+summary: "Schaltkreise, Videoanalyse, Mechanik und Arbeitsblätter für den Physikunterricht."
 spine: '#B4532A'
 ink: '#F6EEE2'
 order: 1
@@ -12,4 +12,4 @@ releases:
     platform: "Browser, iPad"
 ---
 
-Physikus draws and simulates circuit diagrams for physics lessons, analyses motion in videos and covers mechanics and quantum physics. It runs in the browser and on iPad.
+Physikus zeichnet und simuliert Schaltpläne für den Physikunterricht, analysiert Bewegungen in Videos und deckt Mechanik und Quantenphysik ab. Läuft im Browser und auf dem iPad.

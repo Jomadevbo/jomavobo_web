@@ -1,5 +1,4 @@
 import { reducedMotion, Spring1, Spring2 } from './motion';
-import { chromatic } from './chromatic';
 
 /**
  * A solar system rendered as ASCII. Every character cell is shaded like a pixel:
@@ -47,7 +46,6 @@ export function asciiOrbit(host: HTMLElement, bodies: Body[], total: number, opt
   host.append(canvas);
   const ctx = canvas.getContext('2d')!;
   // Fringes add light on the dark panel, like a lens splitting colour
-  const ca = chromatic('screen', 0.38);
   const atlas = document.createElement('canvas');
   const actx = atlas.getContext('2d')!;
 
@@ -318,7 +316,9 @@ export function asciiOrbit(host: HTMLElement, bodies: Body[], total: number, opt
   }
 
   function draw(cx0: number, cy0: number, sunR: number) {
-    const g = ca.begin(canvas);
+    const g = ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
     const gw = Math.ceil(cw * dpr), gh = Math.ceil(ch * dpr);
     for (let i = 0; i < ci.length; i++) {
       const c = ci[i];
@@ -327,10 +327,6 @@ export function asciiOrbit(host: HTMLElement, bodies: Body[], total: number, opt
       if (s < 0) continue;
       g.drawImage(atlas, (s % atlasCols) * gw, Math.floor(s / atlasCols) * gh, gw, gh, Math.round((i % cols) * cw * dpr), Math.round(Math.floor(i / cols) * ch * dpr), gw, gh);
     }
-
-    // Aberration: a constant hint, stronger toward the pointer side and while the view moves
-    const amt = still ? 0 : (0.7 + Math.min(3, view.speed * 50)) * dpr;
-    ca.composite(ctx, (0.8 + view.x * 0.6) * amt, view.y * 0.4 * amt);
 
     // Labels as crisp text above the grid
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

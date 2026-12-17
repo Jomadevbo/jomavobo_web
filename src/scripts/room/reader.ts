@@ -44,9 +44,9 @@ function shot(p: ShelfProject, i: number, cls: string): HTMLElement {
     wrap.append(img);
     wrap.dataset.zoom = s.src;
     wrap.dataset.cursor = 'hover';
-    wrap.dataset.cursorLabel = 'Zoom';
+    wrap.dataset.cursorLabel = 'Zoomen';
   } else wrap.append(figure(p, p.id + i));
-  const cap = s?.caption ?? (s ? '' : 'Screenshots coming soon');
+  const cap = s?.caption ?? (s ? '' : 'Screenshots folgen');
   if (cap) wrap.append(el('rd-cap mono', esc(cap)));
   return wrap;
 }
@@ -58,35 +58,34 @@ function head(p: ShelfProject, label: string) {
 function buildPages(p: ShelfProject, stats: Promise<{ total: number | null; versions: Record<string, number> }>): PageFn[] {
   const latest = p.releases[0];
   const action = p.url ?? p.releases.find((r) => r.href)?.href ?? null;
-  const actionLabel = p.url ? 'Open in browser' : latest ? `Download ${latest.version}` : '';
+  const actionLabel = p.url ? 'Im Browser öffnen' : latest ? `${latest.version} herunterladen` : '';
   const pages: PageFn[] = [];
 
   // 1  Title and hero picture
   pages.push(() => el('rd-pg rd-title', `
-    <div class="rd-kicker mono"><span>${esc(p.categoryName)}</span><span>${latest ? 'v ' + esc(latest.version) : 'In progress'}</span></div>
+    <div class="rd-kicker mono"><span>${esc(p.categoryName)}</span><span>${latest ? 'v ' + esc(latest.version) : 'In Arbeit'}</span></div>
     <h1>${esc(p.title)}</h1>
     <p class="rd-lede">${esc(p.summary)}</p>
     ${p.stack.length ? `<ul class="rd-chips">${p.stack.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     ${action ? `<a class="rd-btn" href="${esc(action)}" ${p.url ? 'target="_blank" rel="noopener"' : ''}>${esc(actionLabel)}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>` : ''}
     <dl class="rd-facts">
-      <div><dt class="mono">Version</dt><dd>${latest ? esc(latest.version) : 'None yet'}</dd></div>
-      <div><dt class="mono">Runs on</dt><dd>${latest ? esc(latest.platform) : p.url ? 'Browser' : '...'}</dd></div>
-      <div><dt class="mono">Updated</dt><dd>${esc(latest?.date ?? p.log[0]?.date ?? '...')}</dd></div>
+      <div><dt class="mono">Version</dt><dd>${latest ? esc(latest.version) : 'Noch keine'}</dd></div>
+      <div><dt class="mono">Läuft auf</dt><dd>${latest ? esc(latest.platform) : p.url ? 'Browser' : '...'}</dd></div>
+      <div><dt class="mono">Stand</dt><dd>${esc(latest?.date ?? p.log[0]?.date ?? '...')}</dd></div>
     </dl>`));
   pages.push(() => { const pg = el('rd-pg rd-bleed'); pg.append(shot(p, 0, 'rd-full')); return pg; });
 
   // 2  Overview text and the gallery
   pages.push(() => {
     const specs: [string, string][] = [];
-    if (latest) specs.push(['Latest', latest.version], ['Runs on', latest.platform], ['Released', latest.date]);
-    if (p.stack.length) specs.push(['Built with', p.stack.join(', ')]);
-    specs.push(['Shelf', p.categoryName]);
-    return el('rd-pg', `${head(p, 'Overview')}<h2>Overview</h2>
+    if (latest) specs.push(['Aktuell', latest.version], ['Läuft auf', latest.platform], ['Stand', latest.date]);
+    if (p.stack.length) specs.push(['Gebaut mit', p.stack.join(', ')]);
+    return el('rd-pg', `${head(p, 'Überblick')}<h2>Überblick</h2>
       <div class="rd-body">${(p.body || p.summary).split(/\n{2,}/).map((t) => `<p>${esc(t)}</p>`).join('')}</div>
       <dl class="rd-specs">${specs.map(([k, v]) => `<dt class="mono">${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`);
   });
   pages.push(() => {
-    const pg = el('rd-pg', `${head(p, 'Screens')}`);
+    const pg = el('rd-pg', `${head(p, 'Bilder')}`);
     const n = Math.min(4, Math.max(0, p.shots.length - 1));
     const grid = el(`rd-gallery n${Math.max(1, n)}`);
     if (n === 0) grid.append(shot(p, p.shots.length ? 0 : 99, ''));
@@ -102,14 +101,13 @@ function buildPages(p: ShelfProject, stats: Promise<{ total: number | null; vers
   pages.push(() => el('rd-pg', `${head(p, 'Downloads')}<h2>Downloads</h2>
     ${p.releases.length ? `<ol class="rd-rel">${p.releases.slice(0, 6).map((r) => `<li>
       <div><b>${esc(r.version)}</b><span class="mono">${esc(r.platform)}  ${esc(r.date)}</span>${r.notes ? `<p>${esc(r.notes)}</p>` : ''}</div>
-      ${r.href ? `<a class="rd-btn small" href="${esc(r.href)}">Download</a>` : '<span class="mono rd-pending">File pending</span>'}
-    </li>`).join('')}</ol>` : '<p class="rd-lede">No releases yet. The first one will appear here.</p>'}
-    <p class="rd-note mono">Update feed  /api/projects/${esc(p.id)}/latest.json</p>`));
+      ${r.href ? `<a class="rd-btn small" href="${esc(r.href)}">Laden</a>` : '<span class="mono rd-pending">Datei folgt</span>'}
+    </li>`).join('')}</ol>` : '<p class="rd-lede">Noch keine Version.</p>'}
+    <p class="rd-note mono"><a href="/versionen#${esc(p.id)}">Alle Versionen</a></p>`));
   pages.push(() => {
-    const pg = el('rd-pg', `${head(p, 'Statistics')}<h2>Statistics</h2><div class="rd-stat"><b>...</b><span class="mono">Downloads in total</span></div><div class="rd-bars"></div>`);
+    const pg = el('rd-pg', `${head(p, 'Statistik')}<h2>Statistik</h2><div class="rd-stat"><b>...</b><span class="mono">Downloads</span></div><div class="rd-bars"></div>`);
     stats.then((s) => {
       pg.querySelector('.rd-stat b')!.textContent = String(s.total ?? 0);
-      if (s.total == null) pg.querySelector('.rd-stat span')!.textContent = 'Downloads, not counted yet';
       const rows = [...p.releases].reverse().slice(-6);
       const max = Math.max(1, ...rows.map((r) => s.versions[r.version] ?? 0));
       if ((s.total ?? 0) > 0) pg.querySelector('.rd-bars')!.innerHTML = rows.map((r, i) =>
@@ -122,8 +120,8 @@ function buildPages(p: ShelfProject, stats: Promise<{ total: number | null; vers
   const timeline = (items: { date: string; title: string; text?: string }[], empty: string) => items.length
     ? `<ol class="rd-time">${items.map((it) => `<li><span class="mono">${esc(it.date)}</span><div><b>${esc(it.title)}</b>${it.text ? `<p>${esc(it.text)}</p>` : ''}</div></li>`).join('')}</ol>`
     : `<p class="rd-lede">${empty}</p>`;
-  pages.push(() => el('rd-pg', `${head(p, 'History')}<h2>History</h2>${timeline(p.releases.map((r) => ({ date: r.date, title: `Version ${r.version}`, text: r.notes })), 'Nothing released yet.')}`));
-  pages.push(() => el('rd-pg', `${head(p, 'Devlog')}<h2>Devlog</h2>${timeline(p.log, 'Nothing logged yet.')}`));
+  pages.push(() => el('rd-pg', `${head(p, 'Verlauf')}<h2>Verlauf</h2>${timeline(p.releases.map((r) => ({ date: r.date, title: `Version ${r.version}`, text: r.notes })), 'Noch nichts veröffentlicht.')}`));
+  pages.push(() => el('rd-pg', `${head(p, 'Devlog')}<h2>Devlog</h2>${timeline(p.log, 'Noch keine Einträge.')}`));
   return pages;
 }
 

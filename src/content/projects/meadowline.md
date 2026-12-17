@@ -1,11 +1,11 @@
 ---
 title: "Meadowline"
 category: games
-summary: "A cozy pixel art train game."
+summary: "Gemütliches Pixel-Art-Zugspiel."
 spine: '#A8823F'
 ink: '#1A1814'
 order: 2
 stack: ["Canvas"]
 ---
 
-Meadowline is a cozy idle train game with a side view, a fantasy map, cargo trading and planter cars.
+Meadowline ist ein gemütliches Idle-Zugspiel mit Seitenansicht, Fantasy-Karte, Frachthandel und Pflanzwagen.

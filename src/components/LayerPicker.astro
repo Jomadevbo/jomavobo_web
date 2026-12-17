@@ -6,17 +6,17 @@ const groups = await byCategory();
 <section class="picker" id="projects" data-picker>
   <div class="ruler" aria-hidden="true"></div>
   <div class="arc" aria-hidden="true"></div>
-  <div class="mono label"><span>Projects</span><span>{CATEGORIES.length} layers</span></div>
+  <div class="mono label"><span>Projekte</span></div>
 
   <div class="split">
     <div class="copy">
-      <h2>Pick a layer.</h2>
+      <h2>Projekte</h2>
       {CATEGORIES.map((c) => (
         <div class="panel" data-panel={c} hidden>
           <div class="mono kicker">{CATEGORY_INFO[c].name}</div>
           <p>{CATEGORY_INFO[c].desc}</p>
           <ul class="chips">{groups[c].map((p) => <li class="mono">{p.data.title}</li>)}</ul>
-          <a class="btn btn-ink" href="#shelf">Open the {CATEGORY_INFO[c].name} shelf
+          <a class="btn btn-ink" href="#shelf">Im Regal ansehen
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </a>
         </div>
@@ -24,28 +24,28 @@ const groups = await byCategory();
     </div>
 
     <div class="carousel">
-    <div class="stack" role="tablist" aria-label="Project categories" data-stack data-cursor="drag" data-cursor-label="Drag">
+    <div class="stack" role="tablist" aria-label="Kategorien" data-stack data-cursor="drag" data-cursor-label="Ziehen">
       <div class="blob b1" aria-hidden="true" data-blob="18"></div>
       <div class="blob b2" aria-hidden="true" data-blob="26"></div>
       {CATEGORIES.map((c, k) => (
         <button type="button" role="tab" class="sheet" data-sheet={c} style={`--d:${(0.2 + k * 0.1).toFixed(2)}s;--c:${CATEGORY_COLORS[c].cat}`}>
           <span class="g3-face glass">
-            <span class="mono head"><span>0{CATEGORIES.indexOf(c) + 1} {CATEGORY_INFO[c].name}</span><span>{groups[c].length}</span></span>
+            <span class="mono head"><span>{CATEGORY_INFO[c].name}</span><span>{groups[c].length}</span></span>
             <span class="body">
               <span class="name">{CATEGORY_INFO[c].name}</span>
               <span class="line"></span>
-              <span class="mono foot"><span>{CATEGORY_INFO[c].meta}</span><span>Shelf 0{CATEGORIES.indexOf(c) + 1}</span></span>
+              <span class="mono foot"><span>{CATEGORY_INFO[c].meta}</span></span>
             </span>
           </span>
         </button>
       ))}
     </div>
     <div class="nav-row">
-      <button type="button" class="arrow" data-step="-1" aria-label="Previous layer">
+      <button type="button" class="arrow" data-step="-1" aria-label="Vorherige Kategorie">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
       <div class="ticks" aria-hidden="true">{CATEGORIES.map((c) => <span data-tick={c}></span>)}</div>
-      <button type="button" class="arrow" data-step="1" aria-label="Next layer">
+      <button type="button" class="arrow" data-step="1" aria-label="Nächste Kategorie">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
     </div>

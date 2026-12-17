@@ -1,7 +1,7 @@
 ---
-title: "Helio: the Starship Shenanigans ship, rebuilt from blocks"
+title: "Helio: das Schiff aus Starship Shenanigans, aus Blöcken nachgebaut"
 date: 2026-12-14
 project: helio
 ---
 
-The ship from Starship Shenanigans is now the debug craft in Helio, converted from the original model into 8,512 blocks.
+Das Schiff aus Starship Shenanigans ist jetzt das Debug-Schiff in Helio, umgewandelt vom Originalmodell in 8.512 Blöcke.

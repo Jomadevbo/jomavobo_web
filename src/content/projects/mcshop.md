@@ -1,7 +1,7 @@
 ---
 title: "McShop"
 category: mods
-summary: "Bank, market and web store for a Fabric server."
+summary: "Bank, Markt und Webshop für einen Fabric-Server."
 spine: '#6B2A1E'
 ink: '#F1E2C8'
 order: 1
@@ -10,8 +10,8 @@ releases:
   - version: '0.4.0'
     date: 2026-12-13
     platform: "Fabric 26.3"
-    notes: "German translation of all player facing text."
+    notes: "Alle Texte für Spieler auf Deutsch."
     meta: {"mc": "26.3", "loader": "fabric"}
 ---
 
-McShop adds a double entry bank, a player market, chest shops, companies, loans and a web store to a Fabric server.
+McShop bringt eine Bank mit doppelter Buchführung, einen Spielermarkt, Kistenshops, Firmen, Kredite und einen Webshop auf einen Fabric-Server.

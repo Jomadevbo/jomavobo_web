@@ -37,7 +37,7 @@ export function startBits() {
     g.scale(dpr, dpr);
     g.font = `500 ${l.fs}px "IBM Plex Mono", ui-monospace, monospace`;
     g.textBaseline = 'middle'; g.textAlign = 'center';
-    ['rgb(240, 228, 208)', accent].forEach((c, row) => ['0', '1'].forEach((ch, col) => {
+    ['rgb(214, 226, 240)', accent].forEach((c, row) => ['0', '1'].forEach((ch, col) => {
       g.shadowColor = c; g.shadowBlur = l.lit ? 5 : 0; g.fillStyle = c;
       g.fillText(ch, col * sw + sw / 2, row * sh + sh / 2);
     }));

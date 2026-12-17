@@ -242,9 +242,9 @@ export function renderPage(spec: PageSpec): { canvas: HTMLCanvasElement; hits: H
           }
           if (r.href) {
             ctx.font = `500 30px ${SANS}`;
-            const w = ctx.measureText('Download').width + 72, h = 80, bx = R - w, by = y + 40;
+            const w = ctx.measureText('Laden').width + 72, h = 80, bx = R - w, by = y + 40;
             ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(bx, by, w, h, 40); ctx.fill();
-            ctx.fillStyle = '#f6f1e8'; ctx.fillText('Download', bx + 36, by + 51);
+            ctx.fillStyle = '#f6f1e8'; ctx.fillText('Laden', bx + 36, by + 51);
             hits.push({ x: bx * S, y: by * S, w: w * S, h: h * S, href: r.href });
           } else {
             ctx.font = `500 19px ${MONO}`; setSpacing(ctx, 2); ctx.fillStyle = MUTED;

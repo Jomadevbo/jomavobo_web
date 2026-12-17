@@ -43,10 +43,10 @@ const data: ShelfData = {
 ---
 <section class="shelf" id="shelf" data-shelf>
   <div class="head">
-    <div class="mono label"><span>Shelf</span><span data-count></span></div>
+    <div class="mono label"><span>Regal</span><span data-count></span></div>
     <div class="bar">
       <h2 data-title>{CATEGORY_INFO.tools.name}</h2>
-      <div class="tabs" role="tablist" aria-label="Shelves">
+      <div class="tabs" role="tablist" aria-label="Regale">
         {CATEGORIES.map((c) => <button type="button" role="tab" class="tab" data-tab={c}>{CATEGORY_INFO[c].name}</button>)}
       </div>
     </div>
@@ -61,18 +61,18 @@ const data: ShelfData = {
         ))}
       </div>
       <div class="ld-board" aria-hidden="true"></div>
-      <div class="ld-row mono"><span data-ld-label>Unlocking the door</span><span data-ld-pct>0%</span></div>
+      <div class="ld-row mono"><span data-ld-label>Tür aufschließen</span><span data-ld-pct>0%</span></div>
     </div>
     <div class="controls" data-controls hidden>
-      <button type="button" class="ctl" data-close aria-label="Put the book back">
+      <button type="button" class="ctl" data-close aria-label="Buch zurückstellen">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       <span class="mono book-name" data-book-name></span>
-      <button type="button" class="ctl" data-prev aria-label="Previous page">
+      <button type="button" class="ctl" data-prev aria-label="Vorherige Seite">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
       <span class="mono folio" data-folio></span>
-      <button type="button" class="ctl" data-next aria-label="Next page">
+      <button type="button" class="ctl" data-next aria-label="Nächste Seite">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
       <a class="btn btn-ink primary" data-primary hidden></a>
@@ -92,8 +92,8 @@ const data: ShelfData = {
               <li>
                 <strong>{p.data.title}</strong> <span>{p.data.summary}</span>
                 {r && <span class="mono"> {r.version}, {r.platform}</span>}
-                {href && <a href={href}>Download {r!.version}</a>}
-                {p.data.url && <a href={p.data.url}>Open in browser</a>}
+                {href && <a href={href}>{r!.version} herunterladen</a>}
+                {p.data.url && <a href={p.data.url}>Im Browser öffnen</a>}
               </li>
             );
           })}
@@ -190,7 +190,7 @@ const data: ShelfData = {
     tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === c)));
     title.textContent = data.categories.find((x) => x.id === c)?.name ?? '';
     const n = data.projects.filter((p) => p.category === c).length;
-    count.textContent = `${n} volume${n === 1 ? '' : 's'}`;
+    count.textContent = `${n} ${n === 1 ? 'Buch' : 'Bücher'}`;
   });
 
   const webgl = (() => {
@@ -252,7 +252,7 @@ const data: ShelfData = {
       const rel = s.project.releases.find((r) => r.href);
       const href = s.project.url ?? rel?.href ?? null;
       primary.hidden = !href;
-      if (href) { primary.href = href; primary.textContent = s.project.url ? 'Open in browser' : `Download ${rel!.version}`; }
+      if (href) { primary.href = href; primary.textContent = s.project.url ? 'Im Browser öffnen' : `${rel!.version} herunterladen`; }
     }, progress);
     category.sub((c) => room.setCategory(c));
     settings.sub((st) => room.setLook(st.look));

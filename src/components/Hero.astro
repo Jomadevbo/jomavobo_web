@@ -1,8 +1,7 @@
 ---
 import Trim from './Trim.astro';
-import { allProjects, byCategory } from '../lib/projects';
+import { byCategory } from '../lib/projects';
 const groups = await byCategory();
-const total = (await allProjects()).length;
 ---
 <section class="hero" id="top">
   <!-- Full bleed colour field: a vivid base gradient with large drifting colour masses on top -->
@@ -18,37 +17,35 @@ const total = (await allProjects()).length;
 
   <header class="top">
     <a href="/" class="brand">jomavobo</a>
-    <nav class="glass nav" aria-label="Main">
-      <a href="#projects">Projects</a>
-      <a href="#shelf">Shelf</a>
+    <nav class="glass nav" aria-label="Navigation">
+      <a href="#projects">Projekte</a>
+      <a href="#shelf">Regal</a>
+      <a href="/versionen">Versionen</a>
       <a href="#log">Devlog</a>
-      <a href="#contact">Contact</a>
     </nav>
   </header>
 
   <div class="main">
     <div class="mono row rise" style="--d:.1s">
-      <span>Index {new Date().getFullYear()} / {groups.tools.length} tools, {groups.games.length} games, {groups.mods.length} mods</span>
+      <span>{groups.tools.length} Tools, {groups.games.length} Spiele, {groups.mods.length} Mods</span>
       
     </div>
 
     <div class="word-box" data-drop>
       <h1 class="word" data-word>jomavobo</h1>
-      <span class="mono readout" aria-hidden="true" data-read></span>
     </div>
 
     <div class="foot rise" style="--d:.45s">
-      <p>Browser tools, games and Minecraft mods. Documented, versioned and ready to use. {total} projects so far.</p>
       <div class="ctas">
-        <a class="btn btn-ink" href="#projects">Browse projects</a>
-        <a class="btn glass" href="#log">Release notes</a>
+        <a class="btn btn-ink" href="#projects">Projekte</a>
+        <a class="btn glass" href="/versionen">Versionen</a>
       </div>
     </div>
   </div>
 
   <footer class="mono bottom">
     <span>52.27 N / 8.05 E</span>
-    <span class="cue">Scroll <span class="cue-track"><span class="cue-bar"></span></span></span>
+    <span class="cue">Scrollen <span class="cue-track"><span class="cue-bar"></span></span></span>
   </footer>
 </section>
 
@@ -69,18 +66,22 @@ const total = (await allProjects()).length;
   .word:global(.pw-on) { color: transparent; }
   .word-box :global(.pw-canvas), .word-box :global(.tw-canvas) { position: absolute; z-index: 2; pointer-events: none; }
   .word:global(.tw-on) { color: transparent; }
+  /* Cartoon letters are heavier and sit a little apart, so the outlines have room */
+  .word:global(.toon) { margin-bottom: 0.2em; font-weight: 800; letter-spacing: -0.025em; font-size: clamp(44px, calc((var(--card-w, 100vw) - var(--pad) * 2) / 4.7), 420px); }
   /* Flex title: Roboto Flex with live width and weight per letter */
   .word:global(.fx) { font-family: 'Roboto Flex Variable', sans-serif; font-weight: 400; letter-spacing: -0.02em; color: var(--ink); }
   .word :global(.fx-l) { transition: color 0.3s; }
   .aura { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.8s var(--ease) 0.2s;
-    background: linear-gradient(118deg, #f6c3a6 0%, #f8dba0 28%, #c3e3cc 52%, #c2d0f2 74%, #d9c5f0 100%); }
+    /* Muted: the colour lives in the letters, the field behind only hints at it */
+    background: linear-gradient(118deg, #efdccf 0%, #f1e6cc 28%, #dbe6dc 52%, #dbe0ec 74%, #e3dbec 100%); }
   .is-in .aura { opacity: 1; }
   .aura span { position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 1.25; border-radius: 50%;
-    background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 35%, transparent) 55%, transparent); opacity: 0.5;
+    background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 35%, transparent) 55%, transparent); opacity: 0.22;
     filter: blur(min(7vw, 110px)); will-change: transform; }
   /* A light veil at the top keeps the nav and the index line calm */
-  .aura::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(251, 248, 242, 0.6), rgba(251, 248, 242, 0.18) 34%, rgba(251, 248, 242, 0.12)); }
-  .readout { position: absolute; z-index: 3; left: 0; top: 0; color: var(--accent); white-space: nowrap; pointer-events: none; }
+  .aura::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(251, 248, 242, 0.6), rgba(251, 248, 242, 0.3) 34%, rgba(251, 248, 242, 0.24)); }
+  /* Construction sketch, under the halftone dots */
+  .word-box :global(.sketch) { position: absolute; z-index: 0; pointer-events: none; }
   .foot { margin-top: clamp(10px, 3.6vw, 56px); display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
   .foot p { margin: 0; font-size: 19px; line-height: 1.5; max-width: 34ch; color: var(--ink-soft); }
   .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -91,11 +92,12 @@ const total = (await allProjects()).length;
   .cue-track { position: relative; width: 1px; height: 36px; background: rgba(143, 132, 115, 0.3); overflow: hidden; }
   .cue-bar { position: absolute; inset: 0; background: var(--ink); animation: cue 2.6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
   @keyframes cue { 0% { transform: translateY(-100%); } 50% { transform: translateY(0); } 100% { transform: translateY(100%); } }
-  @media (max-width: 640px) { .hide-sm, .readout { display: none; } }
+  @media (max-width: 640px) { .hide-sm, .word-box :global(.sketch) { display: none; } }
 </style>
 
 <script>
-  import { Spring2, Spring1, tickWhileVisible, trackPointer, reducedMotion } from '../scripts/motion';
+  import { tickWhileVisible, reducedMotion } from '../scripts/motion';
+  import { sketch } from '../scripts/titles/sketch';
   import { particleWord, WORDMARK_THEMES, type WordmarkTheme } from '../scripts/particleWord';
   import type { TitleMode, TitlePointer } from '../scripts/titles/types';
   // Each alternative title is its own chunk, so only the chosen one is downloaded (Flex brings a big font)
@@ -104,24 +106,22 @@ const total = (await allProjects()).length;
     window: () => import('../scripts/titles/window').then((m) => m.windowTitle),
     decode: () => import('../scripts/titles/decode').then((m) => m.decode)
   };
+  import { cartoon } from '../scripts/titles/cartoon';
 
   const root = document.querySelector<HTMLElement>('.hero')!;
   requestAnimationFrame(() => root.classList.add('is-in'));
 
   const box = root.querySelector<HTMLElement>('[data-drop]')!;
   const word = box.querySelector<HTMLElement>('[data-word]')!;
-  const read = box.querySelector<HTMLElement>('[data-read]')!;
   const blobs = [...root.querySelectorAll<HTMLElement>('[data-aura] span')];
-  const pointer = trackPointer(box);
   const still = reducedMotion();
-
-  const pos = new Spring2(box.offsetWidth * 0.3, box.offsetHeight * 0.5, 0.22, 0.62);
-  const radius = new Spring1(0, 0.04, 0.82);
-  const aura = new Spring2(0, 0, 0.02, 0.9);
+  // The title is not interactive: the halftone dots animate on their own
+  const away: TitlePointer = { x: -1e4, y: -1e4, inside: false, vx: 0, vy: 0 };
+  let drawing: ReturnType<typeof sketch> | null = null;
 
   // The word turns into particles once the display font is ready, so glyph shapes are right
   let dots: ReturnType<typeof particleWord> | null = null;
-  // Title style: particles by default, or one of the alternative modes (?title=flex|window|decode)
+  // Title style: cartoon by default, particles with ?title=particles, or ?title=flex|window|decode
   const titleMode = new URLSearchParams(location.search).get('title');
   let alt: { frame(t: number, p: TitlePointer): void } | null = null;
   const cs = getComputedStyle(word);
@@ -132,38 +132,30 @@ const total = (await allProjects()).length;
       TITLE_MODES[titleMode]().then((mode) => { alt = mode(box, word, { still }); });
       return;
     }
+    if (titleMode !== 'particles') {
+      word.classList.add('toon');
+      alt = cartoon(box, word, { still });
+      drawing = sketch(box, word);
+      return;
+    }
     dots = particleWord(word, box, { still, theme: wm && wm in WORDMARK_THEMES ? (wm as WordmarkTheme) : 'forest' });
+    drawing = sketch(box, word);
     dots.resample();
     let timer = 0;
     new ResizeObserver(() => { clearTimeout(timer); timer = window.setTimeout(() => dots!.resample(), 150); }).observe(box);
   });
 
   tickWhileVisible(root, (t) => {
-    const w = box.offsetWidth, h = box.offsetHeight;
-    const size = Math.min(84, h * 0.33);
-    // The cursor itself stirs the word; no ring is drawn around it
-    if (pointer.inside) { if (still) { pos.x = pointer.x; pos.y = pointer.y; } else pos.step(pointer.x, pointer.y); }
-    const R = Math.max(0, radius.step(pointer.inside && t > 1.6 ? size : 0));
-    // The block faces the viewer; all motion comes from the particles. Colour fringes come from the
-    // page-wide aberration (by position), not from the pointer.
-    if (alt) {
-      alt.frame(t, { x: pointer.x, y: pointer.y, inside: pointer.inside, vx: pos.vx, vy: pos.vy });
-      read.style.opacity = '0';
-      return;
-    }
-    const disp = dots ? dots.frame(t, still || R < 1 ? null : { x: pos.x, y: pos.y, r: R, vx: pos.vx, vy: pos.vy }, { rx: 0, ry: 0 }) : 0;
-    read.style.opacity = String(Math.min(1, R / size));
-    read.style.transform = `translate(${(pos.x + size * 1.55 + 12).toFixed(1)}px, ${(pos.y - 6).toFixed(1)}px)`;
-    read.textContent = `X ${String(Math.round(pos.x)).padStart(4, '0')}  PTS ${dots?.count ?? 0}  DSP ${disp.toFixed(2)}`;
-
-    // The colour field drifts on its own and leans toward the cursor
-    aura.step((pos.x / w - 0.5) * 60, (pos.y / h - 0.5) * 30);
+    alt?.frame(t, away);
+    dots?.frame(t, null, { rx: 0, ry: 0 });
+    drawing?.frame(t);
+    // The colour field drifts on its own
     blobs.forEach((b, i) => {
       const a = t * (0.16 + i * 0.03) + i * 1.7;
       // Drift scales with the screen, so big displays get the same sense of motion
       const k = innerWidth / 1440;
-      const bx = still ? 0 : (Math.sin(a) * 60 + aura.x * (0.5 + i * 0.25)) * k;
-      const by = still ? 0 : (Math.cos(a * 1.3) * 36 + aura.y * (0.4 + i * 0.2)) * k;
+      const bx = still ? 0 : Math.sin(a) * 60 * k;
+      const by = still ? 0 : Math.cos(a * 1.3) * 36 * k;
       b.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px) scale(${(1 + Math.sin(a * 0.7) * 0.08).toFixed(3)})`;
     });
   });

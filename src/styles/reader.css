@@ -125,3 +125,4 @@
   .rd { padding-bottom: 84px; }
   .rd-pg { font-size: 15px; }
 }
+.rd-note a { color: inherit; text-underline-offset: 3px; }

@@ -1,7 +1,7 @@
 ---
-title: "McShop now speaks German"
+title: "McShop spricht jetzt Deutsch"
 date: 2026-12-13
 project: mcshop
 ---
 
-All player facing text, in game and on the web store, is translated. Internal keys stay in English.
+Alle Texte für Spieler, im Spiel und im Webshop, sind übersetzt. Interne Schlüssel bleiben englisch.

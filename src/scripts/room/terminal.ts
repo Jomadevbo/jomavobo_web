@@ -39,8 +39,8 @@ export function createMonitor(projects: ShelfProject[]) {
     const v = p.releases[0]?.version ?? '...';
     lines.push(`  ${p.title.toLowerCase().replace(/\s+/g, '-').padEnd(18).slice(0, 18)} ${v.padEnd(8)} ${p.categoryName.toLowerCase()}`);
   }
-  lines.push('', `${projects.length} volumes, all ok`, '');
-  const tasks = ['> build --watch', '  compiling shaders', '  ok in 412 ms', '> sync devlog', '  3 entries', '> idle'];
+  lines.push('', `${projects.length} Bände, alles ok`, '');
+  const tasks = ['> build --watch', '  Shader kompilieren', '  ok in 412 ms', '> sync devlog', '  3 Einträge', '> idle'];
   let shown = 0, taskAt = 0, blink = true, last = -1;
 
   function paint() {

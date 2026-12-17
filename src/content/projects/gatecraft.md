@@ -1,11 +1,11 @@
 ---
 title: "Gatecraft"
 category: tools
-summary: "Tick based logic gate simulator, built to grow into a whole CPU."
+summary: "Logikgatter-Simulator, mit dem sich eine ganze CPU bauen lässt."
 spine: '#1A1814'
 ink: '#D9B98F'
 order: 2
 stack: ["React"]
 ---
 
-Gatecraft simulates logic gates tick by tick. Reusable chips, RAM and ROM primitives and a unit delay model make it possible to build up to a programmable CPU.
+Gatecraft simuliert Logikgatter Tick für Tick. Mit wiederverwendbaren Chips, RAM, ROM und einem Verzögerungsmodell lässt sich bis zu einer programmierbaren CPU bauen.

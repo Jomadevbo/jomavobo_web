@@ -53,15 +53,15 @@ function askKey(stage: HTMLElement): Promise<string | null> {
   return new Promise((resolve) => {
     const input = el('input', { type: 'password', placeholder: 'ADMIN_KEY', autocomplete: 'current-password' });
     const status = el('div', { className: 're-status' });
-    const form = el('form', {}, el('h3', { textContent: 'Edit room' }), input, el('div', { className: 're-row' },
-      el('button', { className: 're-btn re-primary', type: 'submit', textContent: 'Unlock' }),
-      el('button', { className: 're-btn', type: 'button', textContent: 'Cancel', onclick: () => { gate.remove(); resolve(null); } })), status);
+    const form = el('form', {}, el('h3', { textContent: 'Raum bearbeiten' }), input, el('div', { className: 're-row' },
+      el('button', { className: 're-btn re-primary', type: 'submit', textContent: 'Entsperren' }),
+      el('button', { className: 're-btn', type: 'button', textContent: 'Abbrechen', onclick: () => { gate.remove(); resolve(null); } })), status);
     const gate = el('div', { className: 're-gate' }, form);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      status.textContent = 'Checking...';
+      status.textContent = 'Prüfe ...';
       if (await checkKey(input.value)) { gate.remove(); resolve(input.value); }
-      else status.textContent = 'Wrong key.';
+      else status.textContent = 'Falscher Schlüssel.';
     });
     stage.append(gate);
     input.focus();
@@ -98,26 +98,28 @@ export async function startEditor(stage: HTMLElement, room: RoomHandle) {
   const status = el('div', { className: 're-status', role: 'status' });
   const list = el('ul', { className: 're-list' });
   const modeBtns = (['translate', 'rotate', 'scale'] as const).map((m, i) =>
-    el('button', { className: 're-btn', textContent: ['Move (W)', 'Rotate (E)', 'Scale (R)'][i], onclick: () => setMode(m) }));
-  const snapBtn = el('button', { className: 're-btn', textContent: 'Snap', onclick: () => { snap = !snap; applySnap(); render(); } });
-  const dupBtn = el('button', { className: 're-btn', textContent: 'Duplicate', onclick: duplicate });
-  const delBtn = el('button', { className: 're-btn', textContent: 'Delete', onclick: remove });
+    el('button', { className: 're-btn', textContent: ['Bewegen (W)', 'Drehen (E)', 'Skalieren (R)'][i], onclick: () => setMode(m) }));
+  const snapBtn = el('button', { className: 're-btn', textContent: 'Raster', onclick: () => { snap = !snap; applySnap(); render(); } });
+  const dupBtn = el('button', { className: 're-btn', textContent: 'Duplizieren', onclick: duplicate });
+  const delBtn = el('button', { className: 're-btn', textContent: 'Löschen', onclick: remove });
   const file = el('input', { type: 'file', accept: '.glb,.gltf,model/gltf-binary', hidden: true });
   file.addEventListener('change', () => { if (file.files?.[0]) uploadModel(file.files[0]); file.value = ''; });
+  // German names for the built-in shapes
+  const BUILTIN_NAMES: Record<string, string> = { prism: 'Prisma', vase: 'Vase', sphere: 'Kugel' };
   const panel = el('div', { className: 're-panel' },
-    el('h3', { textContent: 'Add' }),
+    el('h3', { textContent: 'Hinzufügen' }),
     el('div', { className: 're-row' },
-      el('button', { className: 're-btn re-primary', textContent: 'Upload .glb', onclick: () => file.click() }),
-      ...BUILTINS.map((b) => el('button', { className: 're-btn', textContent: b[0].toUpperCase() + b.slice(1), onclick: () => addSpec({ src: `builtin:${b}`, name: b[0].toUpperCase() + b.slice(1), scale: 1 }) }))),
+      el('button', { className: 're-btn re-primary', textContent: '.glb hochladen', onclick: () => file.click() }),
+      ...BUILTINS.map((b) => el('button', { className: 're-btn', textContent: BUILTIN_NAMES[b], onclick: () => addSpec({ src: `builtin:${b}`, name: b[0].toUpperCase() + b.slice(1), scale: 1 }) }))),
     file,
-    el('h3', { textContent: 'Transform' }),
+    el('h3', { textContent: 'Position' }),
     el('div', { className: 're-row' }, ...modeBtns, snapBtn),
     el('div', { className: 're-row' }, dupBtn, delBtn),
-    el('h3', { textContent: 'Objects' }),
+    el('h3', { textContent: 'Objekte' }),
     list,
     el('div', { className: 're-row' },
-      el('button', { className: 're-btn re-primary', textContent: 'Save (Ctrl S)', onclick: save }),
-      el('button', { className: 're-btn', textContent: 'Exit', onclick: exit })),
+      el('button', { className: 're-btn re-primary', textContent: 'Speichern (Strg S)', onclick: save }),
+      el('button', { className: 're-btn', textContent: 'Fertig', onclick: exit })),
     status);
   stage.append(panel);
 
@@ -138,12 +140,12 @@ export async function startEditor(stage: HTMLElement, room: RoomHandle) {
   }
   function render() {
     list.replaceChildren(...objects.children.map((o) => {
-      const b = el('button', { onclick: () => select(o) }, o.name || 'Object', el('span', { textContent: (o.userData.spec as RoomObjectSpec).src.startsWith('builtin:') ? 'built-in' : 'model' }));
+      const b = el('button', { onclick: () => select(o) }, o.name || 'Objekt', el('span', { textContent: (o.userData.spec as RoomObjectSpec).src.startsWith('builtin:') ? 'eingebaut' : 'Modell' }));
       b.setAttribute('aria-current', String(o === selected));
       return el('li', {}, b);
     }));
     dupBtn.disabled = delBtn.disabled = !selected;
-    status.textContent = dirty ? 'Unsaved changes' : 'Saved';
+    status.textContent = dirty ? 'Ungespeichert' : 'Gespeichert';
   }
 
   function addSpec(partial: Pick<RoomObjectSpec, 'src' | 'name' | 'scale'>) {
@@ -170,27 +172,27 @@ export async function startEditor(stage: HTMLElement, room: RoomHandle) {
   }
 
   async function uploadModel(f: File) {
-    if (!/\.(glb|gltf)$/i.test(f.name)) { status.textContent = 'Only .glb or .gltf files.'; return; }
-    status.textContent = `Uploading ${f.name}...`;
+    if (!/\.(glb|gltf)$/i.test(f.name)) { status.textContent = 'Nur .glb- oder .gltf-Dateien.'; return; }
+    status.textContent = `Lade ${f.name} hoch ...`;
     try {
       // The server says which flow its Blob store supports: token based or presigned (OIDC)
       const info = await fetch('/api/room/upload').then((r) => r.json()).catch(() => ({ mode: null }));
-      if (!info.mode) throw new Error('Blob storage is not connected');
+      if (!info.mode) throw new Error('Blob-Speicher ist nicht verbunden');
       const client = await import('@vercel/blob/client');
       const send = info.mode === 'presigned' ? client.uploadPresigned : client.upload;
       const blob = await send(`room/${f.name}`, f, { access: 'public', handleUploadUrl: '/api/room/upload', clientPayload: key!, multipart: f.size > 8 * 1024 * 1024 });
       const scale = await fitScale(blob.url);
       addSpec({ src: blob.url, name: f.name.replace(/\.(glb|gltf)$/i, ''), scale });
     } catch (err) {
-      status.textContent = `Upload failed: ${err instanceof Error ? err.message : err}`;
+      status.textContent = `Hochladen fehlgeschlagen: ${err instanceof Error ? err.message : err}`;
     }
   }
 
   async function save() {
-    status.textContent = 'Saving...';
+    status.textContent = 'Speichere ...';
     const res = await fetch('/api/room/scene', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-admin-key': key! }, body: JSON.stringify({ objects: room.editor.specs() }) }).catch(() => null);
     if (res?.ok) { dirty = false; render(); }
-    else status.textContent = `Save failed${res ? ` (${res.status})` : ''}`;
+    else status.textContent = `Speichern fehlgeschlagen${res ? ` (${res.status})` : ''}`;
   }
 
   function exit() {

@@ -8,7 +8,7 @@ export const prerender = false;
 export const GET: APIRoute = async ({ params, redirect, url }) => {
   const p = params.slug ? await getProject(params.slug) : undefined;
   const r = p?.data.releases.find((x) => x.version === params.version);
-  if (!p || !r?.file) return new Response('Not found', { status: 404 });
+  if (!p || !r?.file) return new Response('Nicht gefunden', { status: 404 });
   await tryRun('INSERT INTO downloads (project, version) VALUES (?, ?)', [p.id, r.version]);
   return redirect(new URL(r.file, url).toString(), 302);
 };

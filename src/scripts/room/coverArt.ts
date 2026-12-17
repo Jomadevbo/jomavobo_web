@@ -132,7 +132,7 @@ export function renderCover(info: CoverInfo, w: number, h: number): HTMLCanvasEl
   if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${w * 0.006}px`;
   ctx.globalAlpha = 0.75;
   ctx.fillText(info.categoryName.toUpperCase(), m, m * 1.25);
-  const ver = info.version ? `V ${info.version}` : 'IN PROGRESS';
+  const ver = info.version ? `V ${info.version}` : 'IN ARBEIT';
   ctx.fillText(ver, w - m - ctx.measureText(ver).width, m * 1.25);
   ctx.globalAlpha = 1;
   if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';

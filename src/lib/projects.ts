@@ -7,10 +7,10 @@ export type Release = Project['data']['releases'][number];
 
 /** Display data for each category. One place, used by the picker, the shelf and the APIs. */
 export const CATEGORY_INFO: Record<Category, { name: string; meta: string; desc: string }> = {
-  tools: { name: 'Tools', meta: 'RUNS IN BROWSER', desc: 'Utilities that run in the browser. Open one and start working, nothing to install.' },
-  games: { name: 'Games', meta: 'DOWNLOAD OR PLAY', desc: 'Finished and playable. Download the build or play the web version.' },
-  mods: { name: 'Mods', meta: 'JAR, VERSIONED', desc: 'Minecraft mods with every release kept, changelogs and an update feed.' },
-  simulations: { name: 'Simulations', meta: 'EXPERIMENTAL', desc: 'Experiments in physics, logistics and logic. Some become tools, some stay experiments.' }
+  tools: { name: 'Tools', meta: 'IM BROWSER', desc: 'Kleine Helfer, die direkt im Browser laufen.' },
+  games: { name: 'Spiele', meta: 'ZUM SPIELEN', desc: 'Spiele, an denen ich gebaut habe.' },
+  mods: { name: 'Mods', meta: 'MINECRAFT', desc: 'Minecraft-Mods, mit allen alten Versionen.' },
+  simulations: { name: 'Simulationen', meta: 'EXPERIMENTE', desc: 'Experimente mit Physik, Logistik und Logik.' }
 };
 
 export { CATEGORIES };

@@ -20,9 +20,6 @@ import LogContact from '../components/LogContact.astro';
   import { startDeck } from '../scripts/deck';
   import { startBits } from '../scripts/bits';
   startBits();
-  import { startAberration } from '../scripts/aberration';
   const sections = [...document.querySelectorAll<HTMLElement>('main > section')];
   startDeck(sections);
-  // Colour fringes everywhere except the book room and its reader
-  startAberration(sections, '#shelf, .rd, .card-veil');
 </script>

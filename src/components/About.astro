@@ -26,9 +26,9 @@ const planets = CATEGORIES.map((c) => {
 });
 
 const stats = [
-  { n: g.tools.length, label: 'Browser tools' },
-  { n: g.games.length, label: 'Games' },
-  { n: g.mods.length, label: 'Minecraft mods' }
+  { n: g.tools.length, label: 'Tools' },
+  { n: g.games.length, label: 'Spiele' },
+  { n: g.mods.length, label: 'Mods' }
 ];
 
 // Most recent release across all projects
@@ -36,13 +36,13 @@ const latest = projects
   .map((p) => ({ p, r: latestRelease(p) }))
   .filter((x) => x.r)
   .sort((a, b) => +new Date(b.r!.date) - +new Date(a.r!.date))[0];
-const fmt = (d: Date | string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const fmt = (d: Date | string) => new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
 // Every technology used across the projects, for the running band
 const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
 ---
 <section class="about" data-about>
-  <div class="mono label"><span>About</span><span>Layered, not flat</span></div>
+  <div class="mono label"><span>Über mich</span></div>
 
   <div class="wrap">
     <div class="stage">
@@ -50,16 +50,16 @@ const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
         <div class="g3-face glass">
           <div class="sheen" aria-hidden="true" data-sheen></div>
           <div class="content">
-            <div class="mono meta"><span>Osnabrück, DE</span><span>Tools, games, mods</span></div>
-            <h2>Software, built<br />with precision.</h2>
-            <p>From physics engines to the pixels on top. Tools open in place, games and mods come with their full history.</p>
+            <div class="mono meta"><span>Osnabrück</span></div>
+            <h2>Hi, ich bin<br />Johannes.</h2>
+            <p>Hier sammle ich, was ich so baue.</p>
             <div class="rule"></div>
             <dl class="stats">
               {stats.map((s) => (<div><dt class="mono">{s.label}</dt><dd data-count={s.n}>{s.n}</dd></div>))}
             </dl>
             {latest && (
               <a class="latest mono" href={`#shelf`} data-latest={latest.p.data.category}>
-                <span>Latest</span>
+                <span>Neu</span>
                 <strong>{latest.p.data.title} {latest.r!.version}</strong>
                 <span class="when">{fmt(latest.r!.date)}</span>
               </a>
@@ -71,11 +71,11 @@ const stack = [...new Set(projects.flatMap((p) => p.data.stack))];
 
     <!-- ASCII solar system: the four categories as planets lit by a sun holding the project count -->
     <div class="term rise" style="--d:.35s">
-      <div class="mono term-bar"><span>orbit.sys</span><span data-clock>T+00:00</span><span>{CATEGORIES.length} bodies / {total} projects</span></div>
+      <div class="mono term-bar"><span>orbit.sys</span><span data-clock>T+00:00</span><span>{total} Projekte</span></div>
     <div class="orbit" data-orbit>
       <script type="application/json" data-bodies set:html={JSON.stringify(planets.map((p) => ({ id: p.id, name: p.name, count: p.count, color: p.color.cat, size: p.size, orbit: p.orbit, speed: p.speed, phase: p.phase })))} />
       <ul class="sr-only">
-        {planets.map((p) => (<li><button type="button" data-pick={p.id}>{p.name}, {p.count} projects</button></li>))}
+        {planets.map((p) => (<li><button type="button" data-pick={p.id}>{p.name}, {p.count} Projekte</button></li>))}
       </ul>
     </div>
     </div>

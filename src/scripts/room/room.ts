@@ -71,9 +71,8 @@ async function buildSpreads(p: ShelfProject, renderer: THREE.WebGLRenderer): Pro
   const kind = (['tools', 'games', 'mods', 'simulations'].includes(p.category) ? p.category : 'tools') as FigureKind;
 
   const specs: [string, string][] = [];
-  if (latest) specs.push(['Latest', latest.version], ['Runs on', latest.platform], ['Released', latest.date]);
-  if (p.stack.length) specs.push(['Built with', p.stack.join(', ')]);
-  specs.push(['Shelf', p.categoryName]);
+  if (latest) specs.push(['Aktuell', latest.version], ['Läuft auf', latest.platform], ['Stand', latest.date]);
+  if (p.stack.length) specs.push(['Gebaut mit', p.stack.join(', ')]);
 
   return [
     {
@@ -85,44 +84,43 @@ async function buildSpreads(p: ShelfProject, renderer: THREE.WebGLRenderer): Pro
       ] }),
       right: page({ side: 'right', head: ' ', folio: 2, blocks: [
         { k: 'space', h: 120 },
-        { k: 'figure', kind, seed: p.id + '0', h: 700, caption: p.shots[0]?.caption ?? (p.shots.length ? '' : 'Screenshots coming soon') }
+        { k: 'figure', kind, seed: p.id + '0', h: 700, caption: p.shots[0]?.caption ?? (p.shots.length ? '' : 'Screenshots folgen') }
       ] })
     },
     {
       left: page({ side: 'left', head: p.title, folio: 3, blocks: [
-        { k: 'heading', text: 'Overview' },
+        { k: 'heading', text: 'Überblick' },
         { k: 'body', text: p.body || p.summary },
         { k: 'space', h: 20 },
         { k: 'specs', items: specs }
       ] }),
-      right: page({ side: 'right', head: 'Screens', folio: 4, blocks: [{ k: 'figure', kind, seed: p.id + '99', h: 700, caption: '' }] })
+      right: page({ side: 'right', head: 'Bilder', folio: 4, blocks: [{ k: 'figure', kind, seed: p.id + '99', h: 700, caption: '' }] })
     },
     {
       left: page({ side: 'left', head: p.title, folio: 3, blocks: [
         { k: 'heading', text: 'Downloads' },
         ...(rel.length
           ? [{ k: 'releases' as const, rows: rel.slice(0, 5).map((r) => ({ version: r.version, meta: `${r.platform}  ${r.date}`, notes: r.notes, href: r.href ?? undefined })) }]
-          : [{ k: 'lede' as const, text: 'No releases yet. The first one will appear here.' }]),
-        { k: 'note', text: `Update feed  /api/projects/${p.id}/latest.json` }
+          : [{ k: 'lede' as const, text: 'Noch keine Version.' }])
       ] }),
-      right: page({ side: 'right', head: 'Statistics', folio: 4, blocks: [
-        { k: 'heading', text: 'Statistics' },
-        { k: 'stat', value: stats.total == null ? '0' : String(stats.total), label: stats.total == null ? 'Downloads, not counted yet' : 'Downloads in total' },
+      right: page({ side: 'right', head: 'Statistik', folio: 4, blocks: [
+        { k: 'heading', text: 'Statistik' },
+        { k: 'stat', value: stats.total == null ? '0' : String(stats.total), label: 'Downloads' },
         ...(rel.length && (stats.total ?? 0) > 0 ? [{ k: 'bars' as const, items: [...rel].reverse().slice(-6).map((r) => ({ label: r.version, value: stats.versions[r.version] ?? 0 })) }] : [])
       ] })
     },
     {
       left: page({ side: 'left', head: p.title, folio: 5, blocks: [
-        { k: 'heading', text: 'History' },
+        { k: 'heading', text: 'Verlauf' },
         ...(rel.length
           ? [{ k: 'timeline' as const, items: rel.map((r) => ({ date: r.date, title: `Version ${r.version}`, text: r.notes })) }]
-          : [{ k: 'lede' as const, text: 'Nothing released yet.' }])
+          : [{ k: 'lede' as const, text: 'Noch nichts veröffentlicht.' }])
       ] }),
       right: page({ side: 'right', head: 'Devlog', folio: 6, blocks: [
         { k: 'heading', text: 'Devlog' },
         ...(p.log.length
           ? [{ k: 'timeline' as const, items: p.log.map((l) => ({ date: l.date, title: l.title })) }]
-          : [{ k: 'lede' as const, text: 'Nothing logged yet.' }])
+          : [{ k: 'lede' as const, text: 'Noch keine Einträge.' }])
       ] })
     }
   ];
@@ -213,7 +211,7 @@ export async function createRoom(container: HTMLElement, data: ShelfData, onStat
     onProgress?.(p, label);
     return new Promise<void>((res) => requestAnimationFrame(() => setTimeout(res, 0)));
   };
-  await breathe(0.02, 'Unlocking the door');
+  await breathe(0.02, 'Tür aufschließen');
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   // Pixel ratio adapts at runtime (see the frame loop); this is the ceiling
   const maxDpr = Math.min(devicePixelRatio, 1.75);
@@ -269,11 +267,11 @@ export async function createRoom(container: HTMLElement, data: ShelfData, onStat
   const fill = new THREE.HemisphereLight('#ffe6cc', '#2e241c', 0.16);
   scene.add(fill);
 
-  await breathe(0.08, 'Mixing plaster');
+  await breathe(0.08, 'Putz anrühren');
   // Room: wall and floor
   const plaster = surfaceMaps(HEIGHTS.plaster, 512, 9, [0.82, 1]);
   plaster.normal.repeat.set(8, 6); plaster.roughness.repeat.set(8, 6);
-  await breathe(0.13, 'Weaving cloth');
+  await breathe(0.13, 'Stoff weben');
   const lacquer = surfaceMaps(HEIGHTS.lacquer, 256, 1.5, [0.22, 0.36]);
   lacquer.normal.repeat.set(4, 1); lacquer.roughness.repeat.set(4, 1);
   const cloth = surfaceMaps(HEIGHTS.cloth, 256, 5, [0.6, 0.86]);
@@ -295,9 +293,9 @@ export async function createRoom(container: HTMLElement, data: ShelfData, onStat
   wall.position.set(0, 1, WALL_Z);
   wall.receiveShadow = true;
   scene.add(wall);
-  await breathe(0.18, 'Laying the floor');
+  await breathe(0.18, 'Boden verlegen');
   buildArchitecture(scene, wallMat, lacquer);
-  await breathe(0.24, 'Cutting oak shelves');
+  await breathe(0.24, 'Eichenbretter zuschneiden');
   // Panel seams on the wall, the only trim in the room
   const seamMat = new THREE.MeshBasicMaterial({ color: '#7d6a58' });
   for (const x of [-0.9, 0.9]) {
@@ -355,7 +353,7 @@ export async function createRoom(container: HTMLElement, data: ShelfData, onStat
     let x = -rowW / 2 - 0.08;
     for (const p of list) {
       // Every cover is a generated canvas: one book per frame
-      await breathe(0.28 + 0.44 * (books.length / Math.max(1, total)), `Binding books ${books.length + 1} / ${total}`);
+      await breathe(0.28 + 0.44 * (books.length / Math.max(1, total)), `Bücher binden ${books.length + 1} / ${total}`);
       const b = new Book(p, paperMat, edgeTex, cloth);
       x += b.t / 2;
       b.shelfPos.set(x, y + SHELF_T / 2 + b.h / 2, WALL_Z + 0.012 + BOOK_DEPTH / 2);
@@ -368,13 +366,13 @@ export async function createRoom(container: HTMLElement, data: ShelfData, onStat
     decoSpots.push(new THREE.Vector3(x + 0.2, y + SHELF_T / 2, WALL_Z + SHELF_D / 2));
     // Lived-in clutter around the books, and fairy lights along the wall above
     scene.add(dressShelf(i, y + SHELF_T / 2, WALL_Z + SHELF_D / 2, WALL_Z + SHELF_D, WALL_Z, -rowW / 2 - 0.08, x, SHELF_W / 2));
-    await breathe(0.28 + 0.44 * (books.length / Math.max(1, total)), 'Hanging fairy lights');
+    await breathe(0.28 + 0.44 * (books.length / Math.max(1, total)), 'Lichterketten aufhängen');
     scene.add(fairyLights(-0.62, 0.62, y + 0.43, WALL_Z + 0.004, 0.06, 3, i + 1));
   }
 
   const hitList = books.flatMap((b) => b.hitMeshes);
 
-  await breathe(0.75, 'Booting the terminal');
+  await breathe(0.75, 'Terminal hochfahren');
   // Monitor on the sideboard, the techy half of the room
   const monitor = createMonitor(data.projects);
   monitor.group.position.set(-0.24, SIDEBOARD_TOP, WALL_Z + 0.31);
@@ -559,7 +557,7 @@ export async function createRoom(container: HTMLElement, data: ShelfData, onStat
     canvas.style.cursor = b ? 'pointer' : 'default';
     // Tell the site cursor what a click would do here
     canvas.dataset.cursor = b ? 'hover' : 'drag';
-    if (b) canvas.dataset.cursorLabel = 'Open'; else delete canvas.dataset.cursorLabel;
+    if (b) canvas.dataset.cursorLabel = 'Öffnen'; else delete canvas.dataset.cursorLabel;
   });
   canvas.addEventListener('pointerleave', () => { if (hovered) hovered.hoverTarget = 0; hovered = null; pointerN.set(0, 0); down = null; });
   canvas.addEventListener('pointerdown', (e) => { if (editing) return; setNdc(e); down = { x: e.clientX, y: e.clientY, pan: panX, yaw, pitch }; });
@@ -668,13 +666,13 @@ export async function createRoom(container: HTMLElement, data: ShelfData, onStat
   for (let k = 0; k < texList.length;) {
     const t0 = performance.now();
     while (k < texList.length && performance.now() - t0 < 8) renderer.initTexture(texList[k++]);
-    await breathe(0.8 + 0.12 * (k / texList.length), 'Unpacking textures');
+    await breathe(0.8 + 0.12 * (k / texList.length), 'Texturen auspacken');
   }
-  await breathe(0.93, 'Warming up shaders');
+  await breathe(0.93, 'Shader aufwärmen');
   await renderer.compileAsync(scene, camera).catch(() => {});
   ready = true;
   invalidate();
-  onProgress?.(1, 'Lights on');
+  onProgress?.(1, 'Licht an');
   requestAnimationFrame(() => { renderer.domElement.style.opacity = '1'; });
 
   return {
