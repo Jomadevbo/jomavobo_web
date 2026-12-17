@@ -19,10 +19,10 @@ import LogContact from '../components/LogContact.astro';
 <script>
   import { startDeck } from '../scripts/deck';
   import { startBits } from '../scripts/bits';
-  startBits();
+  const lake = startBits();
   import { startAberration } from '../scripts/aberration';
   const sections = [...document.querySelectorAll<HTMLElement>('main > section')];
-  startDeck(sections);
+  startDeck(sections, lake);
   // Colour fringes everywhere except the book room and its reader
-  startAberration(sections, '#shelf, .rd, .card-data');
+  startAberration(sections, '#shelf, .rd, .card-water');
 </script>

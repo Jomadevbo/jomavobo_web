@@ -9,8 +9,8 @@
  * get the effect; containers do not, so nothing is fringed twice. 3D glass bodies are skipped
  * (a filter would flatten them), and so is everything in `skip`.
  */
-const PICK = 'h1, h2, h3, h4, p, dt, dd, li, .mono, .btn, button, a, label, canvas, img, svg, input, select, textarea';
-const MAX = 3.4;
+const PICK = '.g3-face, h1, h2, h3, h4, p, dt, dd, li, .mono, .btn, button, a, label, canvas, img, svg, input, select, textarea';
+const MAX = 8;
 
 export function startAberration(roots: HTMLElement[], skip: string) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -44,13 +44,14 @@ export function startAberration(roots: HTMLElement[], skip: string) {
       if (!on) { if (e.classList.contains('ca')) e.classList.remove('ca'); return; }
       const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
       const d = Math.min(1, Math.hypot(dx, dy) / reach);
-      const amt = MAX * d * d * 1.25;
-      if (amt < 0.3) { e.classList.remove('ca'); return; }
+      // Grows with distance from the middle, a little faster toward the edge
+      const amt = MAX * Math.pow(d, 1.35);
+      if (amt < 0.35) { e.classList.remove('ca'); return; }
       const n = Math.hypot(dx, dy) || 1;
       e.classList.add('ca');
       e.style.setProperty('--cax', `${((dx / n) * amt).toFixed(2)}px`);
       e.style.setProperty('--cay', `${((dy / n) * amt).toFixed(2)}px`);
-      e.style.setProperty('--caa', (0.2 + d * 0.3).toFixed(3));
+      e.style.setProperty('--caa', (0.38 + d * 0.32).toFixed(3));
     });
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };

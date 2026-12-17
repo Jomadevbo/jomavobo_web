@@ -135,8 +135,8 @@ main { position: relative; z-index: 1; padding: var(--gutter) 0 calc(var(--gutte
   transform-origin: 50% 50%; will-change: transform; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, calc(0.6 * var(--shade, 1))); }
 .card + .card { margin-top: var(--gutter); }
 .card-dim { position: absolute; inset: 0; z-index: 60; pointer-events: none; opacity: 0; background: #0c0a08; }
-/* Data layer of a card: it dissolves into the binary field and assembles from it (deck.ts) */
-.card-data { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 62; pointer-events: none; display: none; }
+/* Water film over a card while it surfaces from the lake (deck.ts); low-res, scaled up soft */
+.card-water { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 62; pointer-events: none; display: none; }
 
 /* Chromatic fringe by position, set per element by aberration.ts */
 .ca { filter: drop-shadow(var(--cax) var(--cay) 0 rgba(255, 46, 46, var(--caa))) drop-shadow(calc(var(--cax) * -1) calc(var(--cay) * -1) 0 rgba(36, 140, 255, var(--caa))); }
